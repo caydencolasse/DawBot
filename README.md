@@ -1,32 +1,32 @@
-# dawbot.ai (JUCE)
+# DAWbot.ai (JUCE)
 
-An AI production coach that lives in your DAW. Ask a question and dawbot looks at
+An AI production coach that lives in your DAW. Ask a question and DAWbot looks at
 your screen, **highlights exactly where to click**, walks you through it step by step,
 generates **MIDI clips you drag straight onto a track**, and builds **plugin chains from
 the plugins you actually own** (Serum, Valhalla, stock devices...).
 
 ```
 ┌──────────────── Your DAW (Ableton / Logic / FL / Cubase …) ───────────────┐
-│  DawBot plugin (VST3 / AU)                                                 │
+│  DAWbot plugin (VST3 / AU)                                                 │
 │   • chat window             • reads host name, tempo, time signature      │
 │   • step-by-step navigator  • drag-out MIDI clip tile                      │
 └──────────────┬─────────────────────────────────────────────────────────────┘
                │ localhost socket (127.0.0.1:52817, JSON)
-┌──────────────▼─────────────── DawBot Helper (desktop app) ────────────────┐
+┌──────────────▼─────────────── DAWbot Helper (desktop app) ────────────────┐
 │  • screen capture (ScreenCaptureKit on macOS, GDI on Windows)             │
 │  • installed-plugin scan (file names only, never loads plugins)           │
 │  • AI client: Claude or OpenAI, vision + structured JSON output           │
 │  • transparent click-through overlay: pulsing highlight + step callout    │
 └──────────────┬─────────────────────────────────────────────────────────────┘
                │ HTTPS
-       Anthropic (dev) or DawBot proxy → OpenAI Responses (see /server)
+       Anthropic (dev) or DAWbot proxy → OpenAI Responses (see /server)
 ```
 
 ### Why a plugin + helper app, not just a plugin?
 1. **Drawing over the DAW.** A plugin window can't draw on top of the DAW's arrangement view or
    piano roll. The helper owns a transparent, click-through, always-on-top overlay window.
 2. **Permissions.** macOS grants Screen Recording per app. With a helper, the user approves
-   *DawBot Helper* once instead of approving Ableton, Logic, FL, and so on separately. Logic also runs AUs
+   *DAWbot Helper* once instead of approving Ableton, Logic, FL, and so on separately. Logic also runs AUs
    out-of-process on Apple silicon, where capture permission inside the plugin gets messy.
 3. **Stability.** Network calls and image encoding stay out of the DAW's process.
 
@@ -39,9 +39,9 @@ Source/Helper/              Main (app + settings window), HelperServer (IPC),
                             AIClient + CoachPrompt (system prompt + JSON schema),
                             ScreenCapture_{mac.mm,win.cpp,stub.cpp}, Overlay, PluginScanner, Config
 server/proxy.mjs            dev API proxy: holds your API keys, checks user tokens, meters usage
-mobile/                     dawbot mobile app (Expo / React Native): lessons, idea capture, projects that sync
+mobile/                     DAWbot mobile app (Expo / React Native): lessons, idea capture, projects that sync
                             to the plugin. See mobile/README.md
-website/                    dawbot.ai waitlist landing page (static + Vercel function that saves signups
+website/                    DAWbot.ai waitlist landing page (static + Vercel function that saves signups
                             to Brevo). See website/DEPLOY.md
 ```
 
@@ -60,16 +60,16 @@ cmake --build build --config Release
 ```
 Builds stay in `build/DawBot_artefacts/<configuration>/` by default. To install plugin bundles into your local plugin folders during a build, configure with `-DDAWBOT_COPY_PLUGIN_AFTER_BUILD=ON`.
 The helper is at `build/DawBotHelper_artefacts/Release/`. Move it to `/Applications`
-(macOS) or `C:\Program Files\DawBot\` (Windows) so the plugin's **Launch Helper** button can find it.
+(macOS) or `C:\Program Files\DAWbot\` (Windows) so the plugin's **Launch Helper** button can find it.
 
 Validate the AU for Logic: `auval -v aufx Dbt1 Dwbt`
 
 ## First run
-1. For **OpenAI**, start the server below, then choose OpenAI in **DawBot Helper**, enter its Base URL and DawBot token, and click **Save**. OpenAI keys are server-only. For Claude development, use the Anthropic key field or `ANTHROPIC_API_KEY`.
-2. macOS: click **Grant Screen Recording**, enable DawBot Helper, and relaunch it.
+1. For **OpenAI**, start the server below, then choose OpenAI in **DAWbot Helper**, enter its Base URL and DAWbot token, and click **Save**. OpenAI keys are server-only. For Claude development, use the Anthropic key field or `ANTHROPIC_API_KEY`.
+2. macOS: click **Grant Screen Recording**, enable DAWbot Helper, and relaunch it.
    *Dev tip:* code-sign your builds with a stable identity. Unsigned rebuilds look like a new app
    to macOS, which then asks for permission again.
-3. In your DAW, put **DawBot** on any track (it passes audio through untouched) and open it.
+3. In your DAW, put **DAWbot** on any track (it passes audio through untouched) and open it.
 4. Ask something like: *"Show me how to draw an E minor chord progression"*. Then use ◀ ▶ to move through
    the highlighted steps and drag the MIDI tile onto a MIDI track.
 
@@ -80,7 +80,7 @@ Validate the AU for Logic: `auval -v aufx Dbt1 Dwbt`
 3. The model receives the screenshot, the session context, the installed-plugin list and the last few turns.
    Output is forced into a schema: `answer`, `steps[{instruction, target box}]`, `midi`, `plugin_chain`.
    - Claude: a forced tool call (`tool_choice`) with the schema as `input_schema`.
-   - OpenAI: the Helper calls `/v1/coach` on the DawBot proxy. The server calls the Responses API with `text.format: json_schema`, searches the uploaded manuals first and falls back to web search when needed. Actual citation filenames/URLs and a web-source label are appended to the answer.
+   - OpenAI: the Helper calls `/v1/coach` on the DAWbot proxy. The server calls the Responses API with `text.format: json_schema`, searches the uploaded manuals first and falls back to web search when needed. Actual citation filenames/URLs and a web-source label are appended to the answer.
 4. Target boxes are mapped from screenshot pixels to screen coordinates. The overlay then highlights
    step 1, and the plugin shows the answer, the step navigator and the MIDI tile.
 
@@ -91,7 +91,7 @@ Validate the AU for Logic: `auval -v aufx Dbt1 Dwbt`
 - The overlay doesn't appear over a DAW in macOS **full-screen mode** (a separate Space). Use a normal window.
 - Pro Tools needs **AAX**: add `AAX` to `FORMATS` after you join the Avid developer program
   and set up PACE signing.
-- OpenAI keys are neither loaded nor saved by the Helper. Existing OpenAI keys in an old `config.json` are ignored; clicking Save with OpenAI selected clears that legacy field. Claude development keys and DawBot tokens still use plaintext local configuration.
+- OpenAI keys are neither loaded nor saved by the Helper. Existing OpenAI keys in an old `config.json` are ignored; clicking Save with OpenAI selected clears that legacy field. Claude development keys and DAWbot tokens still use plaintext local configuration.
 - Workspace data is saved per plugin instance in the DAW session. It is not a cross-session account or cloud library. See the native UI section below for limits.
 
 ## OpenAI Responses proxy (development server)
@@ -103,7 +103,7 @@ Node 18+; no npm dependencies. Configure `OPENAI_API_KEY` in the **server enviro
 node server/proxy.mjs
 ```
 
-The dev proxy listens on `127.0.0.1:8787`. In Helper choose **OpenAI**, set **Base URL** to `http://localhost:8787`, and enter the matching **DawBot token**. Remote servers must use HTTPS. Helper config lives at `~/Library/Application Support/DawBot/config.json` on macOS or `%APPDATA%\DawBot\config.json` on Windows. The OpenAI model is server-owned (`OPENAI_MODEL`, default `gpt-5`); the Helper's model/key fields are disabled for OpenAI.
+The dev proxy listens on `127.0.0.1:8787`. In Helper choose **OpenAI**, set **Base URL** to `http://localhost:8787`, and enter the matching **DAWbot token**. Remote servers must use HTTPS. Helper config lives at `~/Library/Application Support/DawBot/config.json` on macOS or `%APPDATA%\DawBot\config.json` on Windows. The OpenAI model is server-owned (`OPENAI_MODEL`, default `gpt-5`); the Helper's model/key fields are disabled for OpenAI.
 
 Each question carries the Settings DAW/version string, conversation history, session preferences and optional screenshot. The first Responses call forces `file_search` against the existing store. Instructions prioritize the matching DAW/version manual and require `needs_web` if it cannot answer. A second call forces `web_search` only when the first answer needs it or has no file citations. Each call uses `store: false`. Source labels come from API annotations, not model-invented filenames. Web answers are labelled and have source URLs; an answer without verifiable sources is withheld. Existing steps/MIDI remain supported. No new uploads or vector-store metadata changes are made.
 
@@ -140,7 +140,7 @@ Save the DAW session to keep the workspace. Up to 20 projects and 20 answers per
 
 ### Native regression checks
 
-Close DawBot Helper first so the localhost test double can use port 52817. Tests make no external AI calls and need a normal desktop process with local socket and temporary-file access.
+Close DAWbot Helper first so the localhost test double can use port 52817. Tests make no external AI calls and need a normal desktop process with local socket and temporary-file access.
 
 ```bash
 cmake -S . -B build -DDAWBOT_BUILD_TESTS=ON

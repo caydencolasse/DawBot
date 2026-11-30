@@ -18,7 +18,7 @@ export default function CreateAccount() {
       }
     >
       <StepHeader value={1} />
-      <Title title="Save your progress" sub="Your streak, ideas and projects sync to the dawbot plugin on your computer" style={{ paddingHorizontal: 20, paddingTop: 8 }} />
+      <Title title="Save your progress" sub="Your streak, ideas and projects sync to the DAWbot plugin on your computer" style={{ paddingHorizontal: 20, paddingTop: 8 }} />
       <Card style={{ margin: 20, marginTop: 32, padding: 20, gap: 16 }}>
         <Row>
           <Flame size={22} color={colors.coral} fill={colors.coral} />

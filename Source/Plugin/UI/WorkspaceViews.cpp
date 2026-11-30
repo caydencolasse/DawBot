@@ -214,7 +214,7 @@ void DawBotEditor::Interface::showSettings()
         toggle ("Show me on screen", "Allow the helper to capture your screen for visual guidance when you send a question.", "screenGuidance");
         auto& status = body->add<Stack> (6, 20, true);
         helperStatus = &status.add<Text> (proc.isHelperConnected() ? "Helper connected" : "Helper offline", 16, foreground, true);
-        helperDetails = &status.add<Text> (proc.getLastError().isNotEmpty() ? proc.getLastError() : "AI answers, screen guidance and MIDI generation run in the DawBot Helper app.", 13, muted);
+        helperDetails = &status.add<Text> (proc.getLastError().isNotEmpty() ? proc.getLastError() : "AI answers, screen guidance and MIDI generation run in the DAWbot Helper app.", 13, muted);
         action (*body, "Launch Helper", [this] { proc.launchHelper(); });
         action (*body, "Save preferences", [this, d = &daw, o = &os]
         { setPreference ("daw", d->getText()); setPreference ("os", o->getText()); message = "Your DAW context is saved."; triggerAsyncUpdate(); }, Tone::primary);
@@ -223,7 +223,7 @@ void DawBotEditor::Interface::showSettings()
 void DawBotEditor::Interface::showHelp()
 {
     heading ("A little help, right here", "Get back to making music.");
-    notice ("Start a conversation", "Choose your DAW in Settings, open DawBot Helper, then ask a question. Command/Ctrl + Enter sends; Enter adds a new line.");
+    notice ("Start a conversation", "Choose your DAW in Settings, open DAWbot Helper, then ask a question. Command/Ctrl + Enter sends; Enter adds a new line.");
     notice ("Bring a reference", "Use + or drop a supported file into the composer. This first UI increment keeps references local; audio and file analysis still need backend integration.");
     notice ("Keep an idea", "Save answers to a project, then save your DAW session to persist the workspace. Generated MIDI clips can still be dragged directly onto a MIDI track.");
     notice ("Type & credits", "Inter by the Inter Project Authors, distributed under the SIL Open Font License 1.1. The full license is included in this plugin.");

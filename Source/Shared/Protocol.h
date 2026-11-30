@@ -4,7 +4,7 @@
 #include <initializer_list>
 #include <utility>
 
-// Messages between the DawBot plugin and the DawBot Helper app.
+// Messages between the DAWbot plugin and the DAWbot Helper app.
 // Transport: juce::InterprocessConnection on a localhost-only socket, JSON payloads.
 //
 // plugin -> helper

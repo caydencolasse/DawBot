@@ -31,7 +31,7 @@ export default function LessonComplete() {
     <Screen scroll footer={<Button label="Continue" onPress={() => router.dismissTo('/learn' as never)} />}>
       <View style={{ alignItems: 'center', paddingTop: 24, paddingHorizontal: 20, gap: 16 }}>
         <View style={{ width: 220, height: 240, borderRadius: 24, overflow: 'hidden', backgroundColor: '#E2E2E2' }}>
-          <Image source={images.robotWave} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityLabel="The dawbot robot celebrating" />
+          <Image source={images.robotWave} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityLabel="The DAWbot robot celebrating" />
         </View>
         <T v="title" style={{ fontSize: 28 }}>Lesson complete</T>
         <T v="sub" style={{ textAlign: 'center' }}>You can now build every chord in E minor</T>

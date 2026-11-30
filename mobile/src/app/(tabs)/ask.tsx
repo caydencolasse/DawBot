@@ -24,7 +24,7 @@ const START: Message[] = [
 const SUGGESTIONS = ['Make it happier', "What's a relative major?"];
 
 // The phone answers theory, sound and technique questions. Hands-on DAW help lives in the plugin.
-// TODO(api): send messages to the dawbot proxy (server/coach.mjs) with mode "mobile".
+// TODO(api): send messages to the DAWbot proxy (server/coach.mjs) with mode "mobile".
 export default function Ask() {
   const [messages, setMessages] = useState<Message[]>(START);
   const [draft, setDraft] = useState('');
@@ -89,7 +89,7 @@ export default function Ask() {
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <View style={{ height: 52, paddingLeft: 16, paddingRight: 6, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <TextInput
-              accessibilityLabel="Ask dawbot"
+              accessibilityLabel="Ask DAWbot"
               placeholder="Ask about theory, sounds or your DAW"
               placeholderTextColor={colors.text3}
               value={draft}

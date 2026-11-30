@@ -1,4 +1,4 @@
-// Design tokens shared with the dawbot plugin UI (dark surfaces, coral accent).
+// Design tokens shared with the DAWbot plugin UI (dark surfaces, coral accent).
 
 export const colors = {
   bg: '#161618',

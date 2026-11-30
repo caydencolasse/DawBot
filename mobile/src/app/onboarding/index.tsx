@@ -22,7 +22,7 @@ export default function Welcome() {
             source={images.robotFront}
             resizeMode="cover"
             style={{ width: '100%', height: '100%' }}
-            accessibilityLabel="The dawbot robot wearing headphones"
+            accessibilityLabel="The DAWbot robot wearing headphones"
           />
         </View>
         <View style={{ gap: 12, paddingTop: 28 }}>

@@ -50,7 +50,7 @@ export default function Record() {
         </Row>
         <Toggle value={click} onChange={setClick} label="Click track" />
       </Card>
-      <T v="sub" style={{ textAlign: 'center', paddingHorizontal: 32, paddingTop: 20 }}>Hum, sing, whistle or beatbox. dawbot turns it into MIDI</T>
+      <T v="sub" style={{ textAlign: 'center', paddingHorizontal: 32, paddingTop: 20 }}>Hum, sing, whistle or beatbox. DAWbot turns it into MIDI</T>
       <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 48 }}>
         <Pressable
           accessibilityRole="button"

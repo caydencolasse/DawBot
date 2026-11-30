@@ -1,12 +1,12 @@
-// DawBot API proxy (development version). Node 18+, no dependencies.
+// DAWbot API proxy (development version). Node 18+, no dependencies.
 //
 // Why: the Helper app should never ship with your Anthropic/OpenAI keys inside it.
 // In production the Helper points its Base URL at https://api.dawbot.ai and sends the
-// user's DawBot token; this proxy checks the token, forwards the request with YOUR
+// user's DAWbot token; this proxy checks the token, forwards the request with YOUR
 // key. Claude usage is logged; production billing/auth are outside this dev proxy.
 //
 // Run:  ANTHROPIC_API_KEY=... OPENAI_API_KEY=... DAWBOT_DEV_TOKENS=devtoken123 node server/proxy.mjs
-// Then in DawBot Helper's config.json set: "baseUrl": "http://localhost:8787", "authToken": "devtoken123"
+// Then in DAWbot Helper's config.json set: "baseUrl": "http://localhost:8787", "authToken": "devtoken123"
 
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -38,7 +38,7 @@ return http.createServer(async (req, res) => {
   if (req.method !== 'POST' || !route) return send(res, 404, { error: { message: 'Not found' } });
 
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  if (!tokens.has(token)) return send(res, 401, { error: { message: 'Invalid or expired DawBot token' } });
+  if (!tokens.has(token)) return send(res, 401, { error: { message: 'Invalid or expired DAWbot token' } });
 
   // TODO(production): look up the user's subscription/credit balance here and reject with 402 when empty.
 
@@ -85,4 +85,4 @@ return http.createServer(async (req, res) => {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  createProxy().listen(PORT, '127.0.0.1', () => console.log(`DawBot proxy listening on http://localhost:${PORT}`));
+  createProxy().listen(PORT, '127.0.0.1', () => console.log(`DAWbot proxy listening on http://localhost:${PORT}`));

@@ -1,6 +1,6 @@
-# DawBot UI assets
+# DAWbot UI assets
 
-Source design: [DawBot Plugin UI / Design System](https://www.figma.com/design/lRVGvZEVGUkl50HOi49IOb?node-id=3-2).
+Source design: [DAWbot Plugin UI / Design System](https://www.figma.com/design/lRVGvZEVGUkl50HOi49IOb?node-id=3-2).
 
 - `logo.png`: transparent 3x export of the supplied logo component `6:199`, including the supplied SVG child `24:19`. Rendered in the native header at 42 x 42 and home welcome at 92 x 92 (64 x 64 compact).
 - `*.svg`: original icon exports referenced by the Figma home and library screen design contexts. Native controls render them in the 24 px header / 28 px card slots. These are local build resources; no temporary Figma asset URLs are used at runtime.

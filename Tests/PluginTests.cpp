@@ -141,7 +141,7 @@ void connectionTests (const juce::File& captures)
     using dawbot::protocol::makeObject;
     TestHelper server;
     if (! server.beginWaitingForSocket (dawbot::protocol::helperPort, "127.0.0.1"))
-    { expect (false, "Test helper port must be free (close DawBot Helper before testing)"); return; }
+    { expect (false, "Test helper port must be free (close DAWbot Helper before testing)"); return; }
     DawBotProcessor processor;
     processor.startHelperConnection();
     if (! waitFor ([&] { return processor.isHelperConnected() && server.peer.load() != nullptr; }))

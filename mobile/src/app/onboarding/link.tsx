@@ -5,9 +5,9 @@ import { Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, NavHeader, Row, Screen, T, Title } from '../../components/ui';
 import { colors, fonts } from '../../theme';
 
-const STEPS = ['Open dawbot in your DAW', 'Go to Settings, then Link phone', 'Enter this code'];
+const STEPS = ['Open DAWbot in your DAW', 'Go to Settings, then Link phone', 'Enter this code'];
 
-// TODO(sync): request a real pairing code from the dawbot API and poll until the plugin confirms.
+// TODO(sync): request a real pairing code from the DAWbot API and poll until the plugin confirms.
 export default function LinkStudio() {
   const [secondsLeft, setSecondsLeft] = useState(582);
   const [emailed, setEmailed] = useState(false);

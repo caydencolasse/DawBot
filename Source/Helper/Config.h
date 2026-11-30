@@ -6,7 +6,7 @@
 //
 // Claude dev mode: provider + apiKey (your own Anthropic key).
 // OpenAI: always server-backed; provider keys are never loaded or saved locally.
-// Production mode: baseUrl = https://api.dawbot.ai and authToken = the user's DawBot
+// Production mode: baseUrl = https://api.dawbot.ai and authToken = the user's DAWbot
 //                  session token. The proxy (see /server) holds the real API keys and
 //                  meters credits, so no provider keys ever ship inside the app.
 struct HelperConfig
@@ -15,7 +15,7 @@ struct HelperConfig
     juce::String model    = defaultModelFor ("anthropic");
     juce::String apiKey;
     juce::String baseUrl;                            // empty = provider default
-    juce::String authToken;                          // DawBot account token (proxy mode)
+    juce::String authToken;                          // DAWbot account token (proxy mode)
     int          maxImageEdge = 1280;                // screenshot long edge sent to the model
 
     juce::String effectiveBaseUrl() const;

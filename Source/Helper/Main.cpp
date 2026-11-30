@@ -12,11 +12,11 @@ class MainComponent : public juce::Component,
 public:
     MainComponent (HelperServices& s, HelperServer& srv) : services (s), server (srv)
     {
-        title.setText ("DawBot Helper", juce::dontSendNotification);
+        title.setText ("DAWbot Helper", juce::dontSendNotification);
         title.setFont (juce::Font (juce::FontOptions (22.0f).withStyle ("Bold")));
 
         subtitle.setText ("Keep this running while you produce. It sees your screen when you ask "
-                          "DawBot to \"show me\", talks to the AI, and draws the on-screen highlights.",
+                          "DAWbot to \"show me\", talks to the AI, and draws the on-screen highlights.",
                           juce::dontSendNotification);
         subtitle.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.7f));
 
@@ -38,7 +38,7 @@ public:
         apiKey.setTextToShowWhenEmpty ("Anthropic key (Claude only)", juce::Colours::grey);
         authToken.setPasswordCharacter ((juce::juce_wchar) 0x2022);
         authToken.setText (services.config.authToken);
-        authToken.setTextToShowWhenEmpty ("DawBot server token, not an OpenAI key", juce::Colours::grey);
+        authToken.setTextToShowWhenEmpty ("DAWbot server token, not an OpenAI key", juce::Colours::grey);
         baseUrl.setText (services.config.baseUrl);
         baseUrl.setTextToShowWhenEmpty ("Optional, e.g. https://api.dawbot.ai", juce::Colours::grey);
 
@@ -74,7 +74,7 @@ public:
         modelLabel.setText ("Model", juce::dontSendNotification);
         keyLabel.setText ("API key", juce::dontSendNotification);
         urlLabel.setText ("Base URL", juce::dontSendNotification);
-        tokenLabel.setText ("DawBot token", juce::dontSendNotification);
+        tokenLabel.setText ("DAWbot token", juce::dontSendNotification);
 
         for (auto* c : std::initializer_list<juce::Component*> { &title, &subtitle, &providerLabel, &provider, &modelLabel, &model,
                                                                  &keyLabel, &apiKey, &tokenLabel, &authToken, &urlLabel, &baseUrl, &saveButton,
@@ -138,7 +138,7 @@ private:
         const bool openai = providerId() == "openai";
         apiKey.setEnabled (!openai);
         model.setEnabled (!openai); // OpenAI model selection is server-owned.
-        baseUrl.setTextToShowWhenEmpty (openai ? "Required DawBot server, e.g. http://localhost:8787" : "Optional proxy URL", juce::Colours::grey);
+        baseUrl.setTextToShowWhenEmpty (openai ? "Required DAWbot server, e.g. http://localhost:8787" : "Optional proxy URL", juce::Colours::grey);
     }
 
     juce::String providerId() const { return provider.getSelectedId() == 2 ? "openai" : "anthropic"; }
@@ -156,7 +156,7 @@ private:
         }
 
         const int n = server.getNumConnections();
-        connections.setText (juce::String (n) + (n == 1 ? " DawBot plugin connected" : " DawBot plugins connected"),
+        connections.setText (juce::String (n) + (n == 1 ? " DAWbot plugin connected" : " DAWbot plugins connected"),
                              juce::dontSendNotification);
     }
 
@@ -210,9 +210,9 @@ public:
         mainWindow    = std::make_unique<MainWindow> (getApplicationName(), *mainComponent);
 
         if (server->start())
-            mainComponent->appendLog ("Listening for DawBot plugins on localhost:" + juce::String (dawbot::protocol::helperPort));
+            mainComponent->appendLog ("Listening for DAWbot plugins on localhost:" + juce::String (dawbot::protocol::helperPort));
         else
-            mainComponent->appendLog ("Couldn't open port " + juce::String (dawbot::protocol::helperPort) + ". Is another DawBot Helper already running?");
+            mainComponent->appendLog ("Couldn't open port " + juce::String (dawbot::protocol::helperPort) + ". Is another DAWbot Helper already running?");
 
         if (config.apiKey.isEmpty() && config.authToken.isEmpty())
             mainComponent->appendLog ("Add your API key above to get started.");

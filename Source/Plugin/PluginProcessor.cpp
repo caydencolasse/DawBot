@@ -17,7 +17,7 @@ DawBotProcessor::DawBotProcessor()
             waiting = false;
             statusText = {};
             pendingRequestId = {};
-            lastError = "Lost the connection to DawBot Helper. Your question is ready to retry.";
+            lastError = "Lost the connection to DAWbot Helper. Your question is ready to retry.";
             if (workspace.snapshot()["draft"].toString().isEmpty()) workspace.setDraft (lastQuestion);
         }
         sendChangeMessage();
@@ -88,7 +88,7 @@ juce::var DawBotProcessor::buildSessionContext() const
 void DawBotProcessor::launchHelper()
 {
     if (! HelperConnection::launchHelperApp())
-        lastError = "I couldn't find DawBot Helper. Install it in your Applications folder, then open it.";
+        lastError = "I couldn't find DAWbot Helper. Install it in your Applications folder, then open it.";
 
     sendChangeMessage();
 }
@@ -101,7 +101,7 @@ bool DawBotProcessor::ask (const juce::String& rawQuestion, bool showOnScreen)
 
     if (! helper.isConnected())
     {
-        lastError = "DawBot Helper is offline. Launch it, then retry your question.";
+        lastError = "DAWbot Helper is offline. Launch it, then retry your question.";
         sendChangeMessage();
         return false;
     }

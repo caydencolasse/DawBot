@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "dawbot",
+    "name": "DAWbot",
     "slug": "dawbot",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "ai.dawbot.app",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "dawbot listens when you hum or sing an idea so it can turn it into MIDI."
+        "NSMicrophoneUsageDescription": "DAWbot listens when you hum or sing an idea so it can turn it into MIDI."
       }
     },
     "android": {

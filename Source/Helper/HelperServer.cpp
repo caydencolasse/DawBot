@@ -18,12 +18,12 @@ ClientConnection::~ClientConnection()
 
 void ClientConnection::connectionMade()
 {
-    server.services.log ("DawBot plugin connected.");
+    server.services.log ("DAWbot plugin connected.");
 }
 
 void ClientConnection::connectionLost()
 {
-    server.services.log ("DawBot plugin disconnected.");
+    server.services.log ("DAWbot plugin disconnected.");
 
     juce::WeakReference<ClientConnection> weak (this);
     auto* srv = &server;
