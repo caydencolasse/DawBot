@@ -1,7 +1,7 @@
-# dawbot.ai landing page: deploy guide
+# DAWbot.ai landing page: deploy guide
 
 This folder is a static site plus one serverless function. It's built for **Vercel**,
-hosted from the `website/` folder of the `caydencolasse/DawBot` repo, and served on **dawbot.ai**.
+hosted from the `website/` folder of the `caydencolasse/DawBot` repo, and served on **DAWbot.ai**.
 
 ```
 website/
@@ -19,13 +19,13 @@ From the repo root:
 git checkout -b landing-page
 # copy this "website" folder into the repo root, then:
 git add website
-git commit -m "Add dawbot.ai waitlist landing page"
+git commit -m "Add DAWbot.ai waitlist landing page"
 git push -u origin landing-page
 ```
 Merge the branch into `main`, either on GitHub or with `git checkout main && git merge landing-page && git push`.
 
 ## 2. Create the Brevo list (waitlist storage)
-1. In Brevo, go to **Contacts → Lists → Create a list** and name it `dawbot waitlist`. Note its numeric **ID**.
+1. In Brevo, go to **Contacts → Lists → Create a list** and name it `DAWbot waitlist`. Note its numeric **ID**.
 2. In Brevo, go to **Contacts → Settings → Contact attributes** and add a **Text** attribute named `DAW`. This step is optional; without it, the page still saves emails.
 3. In Brevo, go to **SMTP & API → API Keys → Generate a new API key** and copy it.
 
@@ -35,7 +35,7 @@ Merge the branch into `main`, either on GitHub or with `git checkout main && git
 3. Under **Environment Variables**, add `BREVO_API_KEY` and `BREVO_LIST_ID`.
 4. Click **Deploy**. Every push to `main` that touches `website/` redeploys automatically.
 
-## 4. Point dawbot.ai at it
+## 4. Point DAWbot.ai at it
 1. In the Vercel project, go to **Settings → Domains** and add `dawbot.ai` and `www.dawbot.ai`.
 2. Vercel shows the DNS records to create. Add exactly those at the place you bought the domain.
    They're usually an **A** record for `@` and a **CNAME** for `www`.

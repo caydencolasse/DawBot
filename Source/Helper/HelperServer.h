@@ -18,7 +18,7 @@ struct HelperServices
 
 class HelperServer;
 
-// One per connected DawBot plugin instance.
+// One per connected DAWbot plugin instance.
 class ClientConnection : public juce::InterprocessConnection
 {
 public:

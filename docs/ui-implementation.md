@@ -1,4 +1,4 @@
-# DawBot native UI implementation
+# DAWbot native UI implementation
 
 Source of truth: [approved Figma screens](https://www.figma.com/design/lRVGvZEVGUkl50HOi49IOb?node-id=3-2).
 
@@ -43,11 +43,11 @@ and a production authentication flow remain later work. API keys remain in the e
 ## Verified on 2026-11-16
 
 - macOS Apple silicon, JUCE 8.0.4, CMake 3.31.10, Apple Command Line Tools.
-- Debug builds: shared plugin, VST3, AU, Standalone and DawBot Helper all succeeded. Builds were not installed in the user's DAW plugin directories.
+- Debug builds: shared plugin, VST3, AU, Standalone and DAWbot Helper all succeeded. Builds were not installed in the user's DAW plugin directories.
 - Native regression run: 104 checks passed, zero failures and no JUCE assertions. This includes real localhost IPC against a deterministic helper double; no external model calls or credentials were used.
 - Regression fixes cover unsaved forms across resize, settings refresh during host restore, queued stale replies during restore, and project budget enforcement for create/rename/save.
 - Native captures reviewed at 1200 x 1000 and 800 x 760. Content scrolls at compact sizes; the chat composer stays visible. Original Figma assets render from bundled resources at their intended header/card dimensions.
-- Inter and its license are bundled. The brand uses lowercase dawbot, matching the updated design file. Articulat CF is not bundled.
+- Inter and its license are bundled. The brand is written DAWbot, matching the updated design file. Articulat CF is not bundled.
 
 ### Captures
 

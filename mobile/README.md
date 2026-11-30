@@ -1,11 +1,11 @@
-# dawbot mobile (Expo / React Native)
+# DAWbot mobile (Expo / React Native)
 
 The phone half of dawbot: **learn and sketch on the go**. The plugin (`../Source`) is the AI agent
 inside the DAW; this app teaches with short lessons, captures ideas, and hands projects over to
 the plugin ("Send to studio").
 
 Built with Expo SDK 58, Expo Router, TypeScript, `lucide-react-native` icons, and Inter / DM Sans fonts.
-Screens match the design canvas "dawbot mobile app — screens" one for one.
+Screens match the design canvas "DAWbot mobile app — screens" one for one.
 
 ## Run it
 
@@ -58,7 +58,7 @@ assets/images/      robot renders, logo, DAW icons
 Search the code for `TODO(` to find each one.
 
 - **Accounts:** Sign in with Apple / Google / email (`onboarding/account.tsx`).
-- **Plugin sync:** pairing code, "Send to studio" and project sync need endpoints on the dawbot API
+- **Plugin sync:** pairing code, "Send to studio" and project sync need endpoints on the DAWbot API
   (`server/`), which the plugin polls on launch.
 - **Audio:** recording, playback of lesson loops and sketches (`expo-audio`), and hum-to-MIDI on the
   server.

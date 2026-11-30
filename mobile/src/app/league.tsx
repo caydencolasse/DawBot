@@ -5,7 +5,7 @@ import { NavHeader, Row, Screen, T } from '../components/ui';
 import { useStore } from '../store';
 import { colors, fonts } from '../theme';
 
-// TODO(api): replace with the weekly league from the dawbot backend.
+// TODO(api): replace with the weekly league from the DAWbot backend.
 const PLAYERS = [
   { name: 'nova.beats', xp: 512 },
   { name: 'Lio M.', xp: 488 },

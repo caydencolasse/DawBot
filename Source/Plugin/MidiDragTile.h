@@ -38,7 +38,7 @@ public:
 
         g.setColour (juce::Colours::white);
         g.setFont (juce::Font (juce::FontOptions (13.0f).withStyle ("Bold")));
-        g.drawText (clip->name.isEmpty() ? "DawBot clip" : clip->name, header, juce::Justification::centredLeft);
+        g.drawText (clip->name.isEmpty() ? "DAWbot clip" : clip->name, header, juce::Justification::centredLeft);
 
         g.setColour (juce::Colours::white.withAlpha (0.6f));
         g.setFont (juce::Font (juce::FontOptions (12.0f)));

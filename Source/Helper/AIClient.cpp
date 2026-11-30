@@ -137,17 +137,17 @@ CoachResult askAnthropic (const HelperConfig& cfg, const CoachRequest& req)
     return result;
 }
 
-// --- OpenAI Responses via the DawBot server (no provider key in the app) ---
+// --- OpenAI Responses via the DAWbot server (no provider key in the app) ---
 CoachResult askOpenAI (const HelperConfig& cfg, const CoachRequest& req)
 {
     const auto base = cfg.effectiveBaseUrl();
     if (cfg.baseUrl.isEmpty() || cfg.authToken.isEmpty())
-        return { {}, "Configure the DawBot server Base URL and DawBot token in Helper. The OpenAI key belongs on the server." };
+        return { {}, "Configure the DAWbot server Base URL and DAWbot token in Helper. The OpenAI key belongs on the server." };
     const juce::URL server (base);
     const auto domain = server.getDomain().toLowerCase();
     if (domain == "api.openai.com" || !(base.startsWithIgnoreCase ("https://")
         || (base.startsWithIgnoreCase ("http://") && (domain == "localhost" || domain == "127.0.0.1"))))
-        return { {}, "Use an HTTPS DawBot server URL (HTTP is allowed only for localhost development)." };
+        return { {}, "Use an HTTPS DAWbot server URL (HTTP is allowed only for localhost development)." };
 
     const auto selected = req.context["preferences"]["daw"].toString().trim();
     const auto body = makeObject ({
@@ -172,7 +172,7 @@ CoachResult AIClient::ask (const HelperConfig& cfg, const CoachRequest& req)
     if (cfg.provider == "openai") return askOpenAI (cfg, req);
 
     if (cfg.apiKey.isEmpty() && cfg.authToken.isEmpty())
-        return { {}, "No API key set. Open DawBot Helper and add your Anthropic or OpenAI key." };
+        return { {}, "No API key set. Open DAWbot Helper and add your Anthropic or OpenAI key." };
 
     return askAnthropic (cfg, req);
 }

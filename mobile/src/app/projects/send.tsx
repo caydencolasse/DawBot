@@ -7,8 +7,8 @@ import { CURRENT_LESSON } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
 
-// Handoff to the dawbot plugin. Used for projects (?id=) and lessons (?lesson=).
-// TODO(sync): POST to the dawbot API so the plugin picks this up on next launch.
+// Handoff to the DAWbot plugin. Used for projects (?id=) and lessons (?lesson=).
+// TODO(sync): POST to the DAWbot API so the plugin picks this up on next launch.
 export default function SendToStudio() {
   const { id, lesson } = useLocalSearchParams<{ id?: string; lesson?: string }>();
   const { projects, ideas, sendToStudio } = useStore();
@@ -44,7 +44,7 @@ export default function SendToStudio() {
           <Laptop size={34} color={colors.coral} strokeWidth={1.75} />
         </View>
         <T v="title" style={{ textAlign: 'center' }}>{name} is ready in your studio</T>
-        <T v="sub" style={{ textAlign: 'center' }}>It opens in the dawbot plugin the next time you launch Ableton Live 12</T>
+        <T v="sub" style={{ textAlign: 'center' }}>It opens in the DAWbot plugin the next time you launch Ableton Live 12</T>
       </View>
       <Card style={{ marginHorizontal: 20, marginTop: 20, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green }} />

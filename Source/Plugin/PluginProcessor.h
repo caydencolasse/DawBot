@@ -13,7 +13,7 @@ struct ChatEntry
     juce::String text;
 };
 
-// DawBot is a pass-through audio effect: it never touches the audio.
+// DAWbot is a pass-through audio effect: it never touches the audio.
 // It reads tempo / time signature from the host and talks to the Helper app.
 class DawBotProcessor : public juce::AudioProcessor,
                         public juce::ChangeBroadcaster,

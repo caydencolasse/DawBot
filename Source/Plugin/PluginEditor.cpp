@@ -109,7 +109,7 @@ void DawBotEditor::Interface::refresh()
     if (helperStatus != nullptr && helperDetails != nullptr)
     {
         helperStatus->setText (proc.isHelperConnected() ? "Helper connected" : "Helper offline");
-        helperDetails->setText (proc.getLastError().isNotEmpty() ? proc.getLastError() : "AI answers, screen guidance and MIDI generation run in the DawBot Helper app.");
+        helperDetails->setText (proc.getLastError().isNotEmpty() ? proc.getLastError() : "AI answers, screen guidance and MIDI generation run in the DAWbot Helper app.");
         layout();
     }
     const auto draft = proc.getWorkspace().snapshot()["draft"].toString();
@@ -232,7 +232,7 @@ void DawBotEditor::Interface::showChat()
     heading ("Your conversation", proc.getHostName());
     auto& controls = body->add<Grid> (3, 12);
     action (controls, "New chat", [this] { proc.resetChat(); composer.clearReferences(); composer.input.clear(); navigate (DawBotScreen::home); });
-    action (controls, "Save to project", [this] { startSave ("DawBot conversation", transcript()); }, Tone::primary).setEnabled (! proc.getEntries().isEmpty());
+    action (controls, "Save to project", [this] { startSave ("DAWbot conversation", transcript()); }, Tone::primary).setEnabled (! proc.getEntries().isEmpty());
     action (controls, "Copy conversation", [this] { juce::SystemClipboard::copyTextToClipboard (transcript()); }).setEnabled (! proc.getEntries().isEmpty());
     if (proc.getLastError().isNotEmpty()) { notice ("Your question is ready to retry", proc.getLastError(), true); action (*body, "Launch Helper", [this] { proc.launchHelper(); }); }
     if (proc.getEntries().isEmpty()) body->add<Text> ("Ask a production question to start the conversation.", 16, muted);

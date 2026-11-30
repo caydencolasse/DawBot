@@ -44,7 +44,7 @@ juce::File MidiClip::writeToTempFile() const
     juce::MidiMessageSequence seq;
     seq.addEvent (juce::MidiMessage::tempoMetaEvent ((int) std::round (60'000'000.0 / bpm)), 0.0);
     seq.addEvent (juce::MidiMessage::timeSignatureMetaEvent (timeSigNum, timeSigDen), 0.0);
-    seq.addEvent (juce::MidiMessage::textMetaEvent (3, name.isEmpty() ? "DawBot" : name), 0.0);
+    seq.addEvent (juce::MidiMessage::textMetaEvent (3, name.isEmpty() ? "DAWbot" : name), 0.0);
 
     for (const auto& n : notes)
     {
@@ -63,7 +63,7 @@ juce::File MidiClip::writeToTempFile() const
     auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("DawBot");
     dir.createDirectory();
 
-    auto out = dir.getChildFile (juce::File::createLegalFileName (name.isEmpty() ? "DawBot Clip" : name) + ".mid");
+    auto out = dir.getChildFile (juce::File::createLegalFileName (name.isEmpty() ? "DAWbot Clip" : name) + ".mid");
     out.deleteFile();
 
     if (juce::FileOutputStream stream (out); stream.openedOk())

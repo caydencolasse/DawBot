@@ -3,7 +3,7 @@
 //
 // Environment variables (Vercel → Project → Settings → Environment Variables):
 //   BREVO_API_KEY   your Brevo API key (Brevo → SMTP & API → API Keys)
-//   BREVO_LIST_ID   the numeric id of your "dawbot waitlist" list (Brevo → Contacts → Lists)
+//   BREVO_LIST_ID   the numeric id of your "DAWbot waitlist" list (Brevo → Contacts → Lists)
 //
 // Optional: create a Brevo contact attribute named DAW (type: Text) to store
 // the DAW people pick after joining.

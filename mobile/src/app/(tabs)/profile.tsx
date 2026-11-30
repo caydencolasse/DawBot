@@ -57,7 +57,7 @@ export default function Profile() {
           <DawIcon id="ableton" size={36} />
           <View style={{ flex: 1 }}>
             <T>MacBook Pro · Ableton Live 12</T>
-            <T v="muted">dawbot plugin · VST3 and AU</T>
+            <T v="muted">DAWbot plugin · VST3 and AU</T>
           </View>
         </Row>
         <Row style={{ justifyContent: 'space-between', paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line }}>

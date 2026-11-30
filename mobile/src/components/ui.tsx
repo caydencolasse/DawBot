@@ -71,7 +71,7 @@ export function T({
 }
 
 export function Brand({ size = 20 }: { size?: number }) {
-  return <Text style={{ fontFamily: fonts.brand, fontSize: size, color: colors.text, letterSpacing: -0.2 }}>dawbot</Text>;
+  return <Text style={{ fontFamily: fonts.brand, fontSize: size, color: colors.text, letterSpacing: -0.2 }}>DAWbot</Text>;
 }
 
 export function Title({ title, sub, style }: { title: string; sub?: string; style?: StyleProp<ViewStyle> }) {

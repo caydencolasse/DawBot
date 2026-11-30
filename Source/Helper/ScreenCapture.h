@@ -10,7 +10,7 @@ namespace dawbot::capture
         juce::String error;
     };
 
-    // macOS: Screen Recording permission (granted once, to DawBot Helper, not to each DAW).
+    // macOS: Screen Recording permission (granted once, to DAWbot Helper, not to each DAW).
     bool hasPermission();
     void requestPermission();
 

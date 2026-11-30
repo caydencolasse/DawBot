@@ -52,7 +52,7 @@ HelperConfig HelperConfig::load()
 void HelperConfig::save() const
 {
     // NOTE: stored in plain text for Phase 1 dev builds. For release, keep keys server-side
-    // (proxy mode) and store only the DawBot token, ideally in the OS keychain.
+    // (proxy mode) and store only the DAWbot token, ideally in the OS keychain.
     auto f = file();
     f.getParentDirectory().createDirectory();
 

@@ -61,7 +61,7 @@ export default function ListenQuestion() {
             !correct ? (
               <Row gap={8}>
                 <Chip small label="Hear loop B again" icon={Play} />
-                <Chip small label="Ask dawbot why" icon={MessageCircle} onPress={() => router.push('/ask' as never)} />
+                <Chip small label="Ask DAWbot why" icon={MessageCircle} onPress={() => router.push('/ask' as never)} />
               </Row>
             ) : undefined
           }

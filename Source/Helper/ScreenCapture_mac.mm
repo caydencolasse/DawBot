@@ -61,7 +61,7 @@ Result captureArea (juce::Rectangle<int> logicalArea, juce::Rectangle<int>)
 
     if (! CGPreflightScreenCaptureAccess())
     {
-        result.error = "Screen Recording permission isn't granted. Open DawBot Helper and click \"Grant Screen Recording\".";
+        result.error = "Screen Recording permission isn't granted. Open DAWbot Helper and click \"Grant Screen Recording\".";
         return result;
     }
 
@@ -105,7 +105,7 @@ Result captureArea (juce::Rectangle<int> logicalArea, juce::Rectangle<int>)
                 return;
             }
 
-            // Leave DawBot's own overlay out of the screenshot.
+            // Leave DAWbot's own overlay out of the screenshot.
             NSMutableArray<SCRunningApplication*>* excluded = [NSMutableArray array];
             for (SCRunningApplication* app in content.applications)
                 if (ownBundleID != nil && [app.bundleIdentifier isEqualToString: ownBundleID])

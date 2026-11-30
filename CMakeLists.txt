@@ -27,16 +27,16 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
-# 1. DawBot plugin (lives in the DAW): chat coach + MIDI clip drag-out
+# 1. DAWbot plugin (lives in the DAW): chat coach + MIDI clip drag-out
 # ---------------------------------------------------------------------------
 juce_add_plugin(DawBot
-    COMPANY_NAME              "DawBot"
+    COMPANY_NAME              "DAWbot"
     COMPANY_WEBSITE           "https://dawbot.ai"
     BUNDLE_ID                 ai.dawbot.plugin
     PLUGIN_MANUFACTURER_CODE  Dwbt
     PLUGIN_CODE               Dbt1
     FORMATS                   AU VST3 Standalone
-    PRODUCT_NAME              "DawBot"
+    PRODUCT_NAME              "DAWbot"
     IS_SYNTH                  FALSE
     NEEDS_MIDI_INPUT          FALSE
     NEEDS_MIDI_OUTPUT         FALSE
@@ -76,11 +76,11 @@ target_link_libraries(DawBot
             juce::juce_recommended_warning_flags)
 
 # ---------------------------------------------------------------------------
-# 2. DawBot Helper (desktop app): screen capture, AI calls, on-screen overlay
+# 2. DAWbot Helper (desktop app): screen capture, AI calls, on-screen overlay
 # ---------------------------------------------------------------------------
 juce_add_gui_app(DawBotHelper
-    PRODUCT_NAME "DawBot Helper"
-    COMPANY_NAME "DawBot"
+    PRODUCT_NAME "DAWbot Helper"
+    COMPANY_NAME "DAWbot"
     BUNDLE_ID    ai.dawbot.helper
     VERSION      ${PROJECT_VERSION})
 

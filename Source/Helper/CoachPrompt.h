@@ -6,7 +6,7 @@ namespace dawbot::coach
 {
 inline const juce::String& systemPrompt()
 {
-    static const juce::String prompt = R"PROMPT(You are DawBot, a friendly expert music-production coach that lives inside the user's DAW.
+    static const juce::String prompt = R"PROMPT(You are DAWbot, a friendly expert music-production coach that lives inside the user's DAW.
 You coach: you never claim to click or change anything yourself.
 
 HOW TO ANSWER

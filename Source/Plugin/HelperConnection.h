@@ -4,7 +4,7 @@
 #include "Shared/Protocol.h"
 #include <functional>
 
-// Plugin-side link to the DawBot Helper app. Reconnects automatically.
+// Plugin-side link to the DAWbot Helper app. Reconnects automatically.
 class HelperConnection : public juce::InterprocessConnection,
                          private juce::Timer
 {
@@ -37,12 +37,12 @@ public:
     static bool launchHelperApp()
     {
        #if JUCE_MAC
-        juce::File app ("/Applications/DawBot Helper.app");
+        juce::File app ("/Applications/DAWbot Helper.app");
         if (! app.exists())
-            app = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Applications/DawBot Helper.app");
+            app = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Applications/DAWbot Helper.app");
        #elif JUCE_WINDOWS
         auto app = juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory)
-                       .getChildFile ("DawBot").getChildFile ("DawBot Helper.exe");
+                       .getChildFile ("DAWbot").getChildFile ("DAWbot Helper.exe");
        #else
         juce::File app;
        #endif
