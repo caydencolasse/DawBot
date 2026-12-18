@@ -373,3 +373,71 @@ export function nextIdAfter(state: State, floor = 100): number {
   }
   return max + 1;
 }
+
+// ---- Kept copies, read-only. Nothing here writes, so it needs no tab lock.
+
+export type ListableStorage = { readonly length: number; key(index: number): string | null; getItem(key: string): string | null };
+export const isKeptKey = (key: string) => key.startsWith(KEPT_PREFIX) && key.length > KEPT_PREFIX.length;
+
+// Every kept copy's key, both content-named and older time-named ones. Contents are not read here.
+export function listKeptCopyKeys(storage: ListableStorage | undefined): { ok: true; keys: string[] } | { ok: false } {
+  if (storage === undefined) return { ok: false };
+  try {
+    const keys = new Set<string>();
+    const count = storage.length;
+    for (let i = 0; i < count; i++) {
+      const key = storage.key(i);
+      if (key !== null && isKeptKey(key)) keys.add(key);
+    }
+    return { ok: true, keys: [...keys].sort() };
+  } catch {
+    return { ok: false };
+  }
+}
+
+// How a kept key was named: after its content (current), at a time (older builds), or neither.
+export function describeKeptKey(key: string): { kind: 'content'; hash: string } | { kind: 'time'; at: string } | { kind: 'other' } {
+  const name = key.slice(KEPT_PREFIX.length);
+  const content = /^\d+-([0-9a-z]+)$/.exec(name);
+  if (content) return { kind: 'content', hash: content[1] };
+  const time = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)(?:-\d+)?$/.exec(name);
+  if (time && !Number.isNaN(Date.parse(time[1]))) return { kind: 'time', at: time[1] };
+  return { kind: 'other' };
+}
+
+export const utf8Length = (text: string) => {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+      bytes += 4;
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+};
+
+// Most characters of a kept copy shown at once, so a large copy can't freeze the screen.
+export const KEPT_PREVIEW_LIMIT = 20000;
+
+export type KeptCopyView =
+  | { ok: true; characters: number; bytes: number; preview: string; truncated: boolean }
+  | { ok: false; reason: 'notKept' | 'missing' | 'unreadable' };
+
+// Reads one selected kept copy. Refuses any key outside the kept prefix. Never writes.
+export function readKeptCopy(storage: ListableStorage | undefined, key: string, limit = KEPT_PREVIEW_LIMIT): KeptCopyView {
+  if (!isKeptKey(key)) return { ok: false, reason: 'notKept' };
+  if (storage === undefined) return { ok: false, reason: 'unreadable' };
+  let text: string | null;
+  try {
+    text = storage.getItem(key);
+  } catch {
+    return { ok: false, reason: 'unreadable' };
+  }
+  if (text === null) return { ok: false, reason: 'missing' };
+  let end = Math.min(limit, text.length);
+  if (end < text.length && end > 0 && (text.charCodeAt(end - 1) & 0xfc00) === 0xd800) end--; // don't split a surrogate pair
+  return { ok: true, characters: text.length, bytes: utf8Length(text), preview: text.slice(0, end), truncated: end < text.length };
+}

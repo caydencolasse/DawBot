@@ -14,6 +14,7 @@ import {
   type TabOwnership,
   type DawId,
   type Idea,
+  type ListableStorage,
   type Level,
   type PersistStatus,
   type Project,
@@ -64,6 +65,8 @@ const initialState: State = {
 
 let nextId = 100;
 const device = globalThis.localStorage as Storage | undefined;
+// For read-only views such as kept copies. Writes go only through the store.
+export const deviceStorage: ListableStorage | undefined = device;
 // iOS and Android run one app instance, so it writes directly. Web tabs share storage: only the tab holding
 // the browser lock writes, including recovery. Asked once per page and kept on globalThis, so remounts and fast
 // refresh reuse the same answer. Tabs running code that doesn't take this lock (an older build, devtools) are not coordinated.

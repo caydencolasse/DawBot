@@ -6,8 +6,14 @@ import {
   SAVE_VERSION,
   STORE_KEY,
   canSave,
+  KEPT_PREVIEW_LIMIT,
   commitRecovery,
+  describeKeptKey,
+  isKeptKey,
   keepCopy,
+  listKeptCopyKeys,
+  readKeptCopy,
+  utf8Length,
   keptKeyFor,
   loadState,
   localDay,
@@ -688,4 +694,118 @@ for (const [name, grantMs, timeoutMs, expected] of [
 test('pending has a full-screen message instead of a banner', () => {
   assert.equal(storageMessage({ kind: 'waiting' }), null);
   assert.ok(PENDING_MESSAGE.length > 0);
+});
+
+// ---- Kept copies screen: read-only listing and viewing, with synthetic enumerable storage.
+function listable(entries, { failLength = false, failKey = false, failRead = () => false } = {}) {
+  const data = new Map(Object.entries(entries));
+  const log = { reads: [], writes: 0 };
+  return {
+    data,
+    log,
+    get length() {
+      if (failLength) throw new Error('length failed');
+      return data.size;
+    },
+    key(i) {
+      if (failKey) throw new Error('key failed');
+      return [...data.keys()][i] ?? null;
+    },
+    getItem(k) {
+      log.reads.push(k);
+      if (failRead(k)) throw new Error('read failed');
+      return data.has(k) ? data.get(k) : null;
+    },
+    setItem() {
+      log.writes++;
+      throw new Error('the kept copies screen must never write');
+    },
+  };
+}
+const contentKey = keptKeyFor('{broken');
+const OLD = KEPT_PREFIX + '2026-12-17T02:00:00.000Z';
+const mixed = () => ({
+  [STORE_KEY]: envelope(defaults()),
+  [contentKey]: '{broken',
+  [OLD]: 'older text',
+  [OLD + '-2']: 'older text, second',
+  'dawbot.store.keptx': 'near miss',
+  [KEPT_PREFIX]: 'prefix only',
+  'other.app': 'not ours',
+});
+
+test('kept copies: lists only dawbot.store.kept.* keys, old time-named ones included, without reading contents', () => {
+  const s = listable(mixed());
+  const r = listKeptCopyKeys(s);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.keys, [contentKey, OLD, OLD + '-2'].sort());
+  assert.deepEqual(s.log.reads, [], 'listing reads no contents');
+  assert.equal(s.log.writes, 0);
+});
+
+test('kept copies: empty, and listing errors, are reported rather than thrown', () => {
+  assert.deepEqual(listKeptCopyKeys(listable({ [STORE_KEY]: 'x', other: 'y' })), { ok: true, keys: [] });
+  assert.deepEqual(listKeptCopyKeys(listable(mixed(), { failLength: true })), { ok: false });
+  assert.deepEqual(listKeptCopyKeys(listable(mixed(), { failKey: true })), { ok: false });
+  assert.deepEqual(listKeptCopyKeys(undefined), { ok: false });
+});
+
+test('kept copies: names are described by kind', () => {
+  assert.equal(describeKeptKey(contentKey).kind, 'content');
+  assert.deepEqual(describeKeptKey(OLD), { kind: 'time', at: '2026-12-17T02:00:00.000Z' });
+  assert.equal(describeKeptKey(OLD + '-2').kind, 'time');
+  assert.equal(describeKeptKey(KEPT_PREFIX + 'hand-made').kind, 'other');
+  assert.equal(describeKeptKey(KEPT_PREFIX + '2026-13-45T99:99:99Z').kind, 'other', 'an impossible date is not a time name');
+});
+
+test('kept copies: one selected copy shows exact text and sizes', () => {
+  const text = 'G♯ · 🎹 ünïcödé\n';
+  const s = listable({ [contentKey]: text });
+  const r = readKeptCopy(s, contentKey);
+  assert.deepEqual(r, { ok: true, characters: text.length, bytes: Buffer.byteLength(text, 'utf8'), preview: text, truncated: false });
+  assert.deepEqual(s.log.reads, [contentKey], 'only the selected key is read');
+  assert.equal(readKeptCopy(listable({ [contentKey]: '' }), contentKey).preview, '');
+});
+
+test('kept copies: refuses keys outside the prefix, and reports missing or unreadable copies', () => {
+  const s = listable(mixed(), { failRead: (k) => k === OLD });
+  for (const key of [STORE_KEY, 'dawbot.store.keptx', KEPT_PREFIX, 'other.app']) assert.deepEqual(readKeptCopy(s, key), { ok: false, reason: 'notKept' }, key);
+  assert.deepEqual(s.log.reads, [], 'refused keys are not even read');
+  assert.deepEqual(readKeptCopy(s, KEPT_PREFIX + 'gone'), { ok: false, reason: 'missing' });
+  assert.deepEqual(readKeptCopy(s, OLD), { ok: false, reason: 'unreadable' });
+  assert.deepEqual(readKeptCopy(undefined, OLD), { ok: false, reason: 'unreadable' });
+});
+
+test('kept copies: large copies show a bounded preview that never splits a character', () => {
+  const big = 'x'.repeat(50000);
+  const r = readKeptCopy(listable({ [contentKey]: big }), contentKey);
+  assert.equal(r.preview.length, KEPT_PREVIEW_LIMIT);
+  assert.equal(r.truncated, true);
+  assert.equal(r.characters, 50000);
+  const straddle = 'a'.repeat(KEPT_PREVIEW_LIMIT - 1) + '🎹' + 'b'.repeat(10); // the emoji's two halves cross the limit
+  const s = readKeptCopy(listable({ [contentKey]: straddle }), contentKey);
+  assert.equal(s.preview.length, KEPT_PREVIEW_LIMIT - 1);
+  assert.equal(s.preview.at(-1), 'a', 'the emoji is left out whole, not cut in half');
+  assert.equal(s.truncated, true);
+  assert.equal(readKeptCopy(listable({ [contentKey]: 'x'.repeat(KEPT_PREVIEW_LIMIT) }), contentKey).truncated, false, 'exactly at the limit is shown whole');
+});
+
+test('kept copies: UTF-8 byte counts match Node on random text, including lone surrogates', () => {
+  const pool = ['a', 'é', '♯', '🎹', '\ud800', '\udc00', '\u0000', '中', '\n'];
+  for (let n = 0; n < 500; n++) {
+    let t = '';
+    for (let i = 0; i < (n % 40) + 1; i++) t += pool[(n * 7 + i * 13) % pool.length];
+    assert.equal(utf8Length(t), Buffer.byteLength(t, 'utf8'), JSON.stringify(t));
+  }
+});
+
+test('kept copies: listing and viewing everything never writes and leaves every byte as it was', () => {
+  const s = listable(mixed());
+  const before = new Map(s.data);
+  const { keys } = listKeptCopyKeys(s);
+  for (const k of keys) readKeptCopy(s, k);
+  for (const k of [...before.keys()]) readKeptCopy(s, k);
+  assert.equal(s.log.writes, 0);
+  assert.deepEqual(s.data, before);
+  assert.ok(keys.every(isKeptKey));
 });

@@ -71,7 +71,9 @@ Search the code for `TODO(` to find each one.
   `dawbot.store.kept.<length>-<hash>` key, named after its content, and read back before anything replaces it.
   Keeping the same text again reuses that copy; any other text at that key makes the app read-only. Kept copies are
   never overwritten or deleted. A save from a newer app version is never written over, and storage problems show a
-  notice above every screen. Kept copies can't be viewed or exported in the app yet, and nothing syncs to the API.
+  notice above every screen. Settings → Kept copies lists them (older time-named ones included) and shows one copy's size and first
+  20,000 characters when you select it. That screen is read-only: copies can't be restored, edited, deleted,
+  copied or exported from the app, and nothing syncs to the API.
 - **Several web tabs:** only one tab saves at a time. Each tab asks the browser's Web Locks API for the
   `dawbot.store` lock once. The tab that gets it reads the save again and does any recovery and every write while
   holding it. Every other tab shows that DAWbot is open in another tab and refuses changes. While a tab is waiting
