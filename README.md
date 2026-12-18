@@ -59,6 +59,7 @@ cmake -B build -G "Visual Studio 17 2022"
 cmake --build build --config Release
 ```
 Builds stay in `build/DawBot_artefacts/<configuration>/` by default. To install plugin bundles into your local plugin folders during a build, configure with `-DDAWBOT_COPY_PLUGIN_AFTER_BUILD=ON`.
+With Unix Makefiles or Ninja on macOS, JUCE changes some bundles after signing them, so `codesign --verify` fails on the AU, VST3, Standalone and Helper. For local testing, configure with `-DDAWBOT_ADHOC_SIGN=ON` to re-sign them ad hoc (no developer identity) after the last build step. It is off by default, does nothing on Windows or Linux, and is ignored with the Xcode generator, which signs bundles itself. Bundles copied by `DAWBOT_COPY_PLUGIN_AFTER_BUILD` are not covered by this step.
 The helper is at `build/DawBotHelper_artefacts/Release/`. Move it to `/Applications`
 (macOS) or `C:\Program Files\DAWbot\` (Windows) so the plugin's **Launch Helper** button can find it.
 

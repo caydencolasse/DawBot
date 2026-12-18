@@ -29,7 +29,7 @@ export const CHORD_QUESTION = {
   prompt: 'Which notes make an E minor chord?',
   options: ['E · G · B', 'E · G♯ · B', 'E · A · C'],
   answer: 0,
-  notes: [['E', 'G', 'B'], ['E', 'G', 'B'], ['E', 'A', 'C']] as string[][],
+  notes: [['E', 'G', 'B'], ['E', 'G♯', 'B'], ['E', 'A', 'C']] as string[][],
 };
 
 export const LISTEN_QUESTION = {

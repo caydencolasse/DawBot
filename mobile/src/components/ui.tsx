@@ -13,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BLACK_KEYS, WHITE_KEYS } from '../data/piano';
 import { dawById, type DawId } from '../assets';
 import { colors, fonts, radius, type } from '../theme';
 
@@ -365,8 +366,6 @@ export function LessonHeader({ value, streak }: { value: number; streak: number 
 
 // ---------------------------------------------------------------- music bits
 
-const WHITE_KEYS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
-const BLACK_KEY_LEFT = [10, 24.3, 52.9, 67.2, 81.5];
 
 export function Piano({ highlight = [], height = 120, onKeyPress }: { highlight?: string[]; height?: number; onKeyPress?: (note: string) => void }) {
   return (
@@ -385,9 +384,14 @@ export function Piano({ highlight = [], height = 120, onKeyPress }: { highlight?
           </Pressable>
         );
       })}
-      {BLACK_KEY_LEFT.map((left) => (
-        <View key={left} pointerEvents="none" style={{ position: 'absolute', top: 0, left: `${left}%`, width: '8%', height: '58%', backgroundColor: '#141416', borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }} />
-      ))}
+      {BLACK_KEYS.map(([k, left]) => {
+        const on = highlight.includes(k);
+        return (
+          <View key={k} pointerEvents="none" style={{ position: 'absolute', top: 0, left: `${left}%`, width: '8%', height: '58%', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, backgroundColor: on ? colors.coral : '#141416', borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }}>
+            {on ? <Text style={{ fontFamily: fonts.semibold, fontSize: 10, color: colors.onCoral }}>{k}</Text> : null}
+          </View>
+        );
+      })}
     </View>
   );
 }

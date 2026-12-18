@@ -8,7 +8,7 @@ Composer::Composer()
 {
     send.setName ("Send message"); send.setTooltip (juce::String::fromUTF8("Send text · Command/Ctrl + Enter"));
     attach.setName ("Attach files"); attach.setTooltip ("Add local audio, MIDI or file references");
-    input.setTextToShowWhenEmpty (juce::String::fromUTF8("Ask dawbot anything, or drop an audio snippet…"), muted);
+    input.setTextToShowWhenEmpty (juce::String::fromUTF8("Ask DAWbot anything, or drop an audio snippet…"), muted);
     input.getProperties().set ("borderless", true); input.setIndents (0, 2); input.addKeyListener (this);
     input.onTextChange = [this] { if (onDraft) onDraft (input.getText()); };
     for (auto* c : std::initializer_list<juce::Component*> { &input, &send, &attach, &clear }) addAndMakeVisible (c);
