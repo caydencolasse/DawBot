@@ -29,8 +29,11 @@ export default function BeatSketch() {
     });
 
   const save = () => {
-    addIdea({ kind: 'beat', title: 'Beat sketch', meta: 'Just now · 124 BPM · 2 bars', projectId: 'summer-flip', section: 'Intro' });
-    router.replace('/projects/summer-flip' as never);
+    // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
+    if (
+      addIdea({ kind: 'beat', title: 'Beat sketch', meta: 'Just now · 124 BPM · 2 bars', projectId: 'summer-flip', section: 'Intro' })
+    )
+      router.replace('/projects/summer-flip' as never);
   };
 
   return (

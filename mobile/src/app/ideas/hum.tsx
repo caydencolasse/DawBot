@@ -38,8 +38,11 @@ export default function HumResult() {
   const [snap, setSnap] = useState(true);
 
   const save = () => {
-    addIdea({ kind: 'hum', title: 'Hummed hook', meta: 'Just now · 0:14 · MIDI ready, F minor', projectId: 'night-drive', section: 'Hook' });
-    router.replace('/projects/night-drive' as never);
+    // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
+    if (
+      addIdea({ kind: 'hum', title: 'Hummed hook', meta: 'Just now · 0:14 · MIDI ready, F minor', projectId: 'night-drive', section: 'Hook' })
+    )
+      router.replace('/projects/night-drive' as never);
   };
 
   return (

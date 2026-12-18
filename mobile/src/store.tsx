@@ -1,10 +1,17 @@
 import 'expo-sqlite/localStorage/install'; // SQLite-backed globalThis.localStorage on device; no-op on web
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import {
   canSave,
-  loadState,
+  commitRecovery,
   nextIdAfter,
+  readState,
+  requestTabOwnership,
   saveState,
+  statusAfterOwnership,
+  watchOwnership,
+  type TabLocks,
+  type TabOwnership,
   type DawId,
   type Idea,
   type Level,
@@ -25,8 +32,8 @@ type Actions = {
   toggleTopic: (t: Topic) => void;
   setDailyMinutes: (m: number) => void;
   completeLesson: (xp: number, minutes: number) => void;
-  addIdea: (idea: Omit<Idea, 'id'>) => void;
-  addProject: (p: Omit<Project, 'id' | 'status'>) => string;
+  addIdea: (idea: Omit<Idea, 'id'>) => boolean; // false when DAWbot is read-only
+  addProject: (p: Omit<Project, 'id' | 'status'>) => string; // '' when DAWbot is read-only
   sendToStudio: (projectId: string) => void;
 };
 
@@ -57,14 +64,23 @@ const initialState: State = {
 
 let nextId = 100;
 const device = globalThis.localStorage as Storage | undefined;
+// iOS and Android run one app instance, so it writes directly. Web tabs share storage: only the tab holding
+// the browser lock writes, including recovery. Asked once per page and kept on globalThis, so remounts and fast
+// refresh reuse the same answer. Tabs running code that doesn't take this lock (an older build, devtools) are not coordinated.
+const web = Platform.OS === 'web';
+const tab = globalThis as { __dawbotTabOwnership?: TabOwnership; navigator?: { locks?: TabLocks } };
+const ownership = web ? (tab.__dawbotTabOwnership ??= requestTabOwnership(tab.navigator?.locks)) : null;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  // Loaded synchronously so the first screen never flashes the sample data over saved data.
+  // Read synchronously so the first screen never flashes the sample data over saved data.
   const [loaded] = useState(() => {
-    const result = loadState(device, initialState, new Date());
-    nextId = nextIdAfter(result.state);
-    if (result.status.kind !== 'ok') console.warn(`[store] storage: ${result.status.kind}`);
-    return result;
+    const read = readState(device, initialState, new Date());
+    nextId = nextIdAfter(read.state);
+    let status = read.status;
+    if (web && canSave(status)) status = { kind: 'waiting' };
+    else if (read.recover && device) status = commitRecovery(device, read.recover, read.state, new Date());
+    if (status.kind !== 'ok' && status.kind !== 'waiting') console.warn(`[store] storage: ${status.kind}`);
+    return { read, state: read.state, status };
   });
   const [state, setState] = useState<State>(loaded.state);
   const [storage, setStorage] = useState<PersistStatus>(loaded.status);
@@ -76,19 +92,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setStorage(next);
   };
   const save = (next: State) => {
-    if (!canSave(current.current.storage)) return; // newer-version or unreadable storage: never written over
+    if (!canSave(current.current.storage)) return; // read-only: never written
     const ok = saveState(device, next, new Date());
     if (!ok) console.warn('[store] storage: save failed');
     const kind = current.current.storage.kind;
     if (!ok && kind !== 'saveFailed') setStatus({ kind: 'saveFailed' });
     if (ok && kind === 'saveFailed') setStatus({ kind: 'ok' });
   };
+  // Read-only states refuse changes, so nothing a user does is kept on screen and then lost.
   const update = (change: (s: State) => State) => {
+    if (!canSave(current.current.storage)) return false;
     const next = change(current.current.state);
     current.current.state = next;
     setState(next);
     save(next);
+    return true;
   };
+
+  // Web: once the browser answers, only the lock owner may write, and recovery runs here, under that lock.
+  useEffect(() => {
+    if (!ownership) return;
+    return watchOwnership(
+      ownership,
+      (result) => {
+        if (current.current.storage.kind !== 'waiting') return; // already answered by an earlier mount
+        const status = statusAfterOwnership(device, result, loaded.read, current.current.state, new Date());
+        if (status.kind !== 'ok') console.warn(`[store] storage: ${status.kind}`);
+        setStatus(status);
+      },
+      () => {
+        console.warn('[store] storage: lost tab ownership');
+        setStatus({ kind: 'otherTab' });
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per mount; reads the latest values from `current`
+  }, []);
 
   const value = useMemo<State & Actions>(
     () => ({
@@ -108,12 +146,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((s) => ({ ...s, xp: s.xp + xp, minutesToday: s.minutesToday + minutes, streak: s.minutesToday === 0 ? s.streak + 1 : s.streak })),
       addIdea: (idea) => {
         const id = `i${nextId++}`;
-        update((s) => ({ ...s, ideas: [{ ...idea, id }, ...s.ideas] }));
+        return update((s) => ({ ...s, ideas: [{ ...idea, id }, ...s.ideas] }));
       },
       addProject: (p) => {
         const id = `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${nextId++}`;
-        update((s) => ({ ...s, projects: [{ ...p, id, status: 'phone' }, ...s.projects] }));
-        return id;
+        return update((s) => ({ ...s, projects: [{ ...p, id, status: 'phone' }, ...s.projects] })) ? id : '';
       },
       sendToStudio: (projectId) =>
         update((s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, status: 'synced' } : p)) })),

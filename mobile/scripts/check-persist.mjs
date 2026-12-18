@@ -6,14 +6,19 @@ import {
   SAVE_VERSION,
   STORE_KEY,
   canSave,
+  commitRecovery,
   keepCopy,
   keptKeyFor,
   loadState,
   localDay,
   nextIdAfter,
+  readState,
+  requestTabOwnership,
   saveState,
+  statusAfterOwnership,
+  watchOwnership,
 } from '../src/data/persist.ts';
-import { storageMessage } from '../src/data/storageMessages.ts';
+import { PENDING_MESSAGE, storageMessage } from '../src/data/storageMessages.ts';
 
 const NOW = new Date(2026, 11, 17, 18, 30);
 const TODAY = localDay(NOW);
@@ -174,9 +179,9 @@ test('a failing save reports false and leaves the previous save in place', () =>
   assert.equal(s.data.get(STORE_KEY), before);
 });
 
-test('only newer and read-only block saving', () => {
+test('only newer, read-only and the web tab states block saving', () => {
   for (const kind of ['ok', 'recovered', 'partial', 'saveFailed']) assert.equal(canSave({ kind, keptKey: 'k', dropped: 1 }), true, kind);
-  for (const kind of ['newer', 'readOnly']) assert.equal(canSave({ kind, version: 2 }), false, kind);
+  for (const kind of ['newer', 'readOnly', 'waiting', 'otherTab', 'noTabLock']) assert.equal(canSave({ kind, version: 2 }), false, kind);
 });
 
 test('minutes today reset on a new day only', () => {
@@ -292,12 +297,18 @@ test('copies keep exact text: unicode, whitespace and a large save', () => {
 
 test('every problem has visible text; only handled ones can be dismissed; only failed saves offer retry', () => {
   assert.equal(storageMessage({ kind: 'ok' }), null);
-  const cases = { recovered: [true, false], partial: [true, false], newer: [false, false], readOnly: [false, false], saveFailed: [false, true] };
+  assert.equal(storageMessage({ kind: 'waiting' }), null, 'no flash while the browser answers');
+  const cases = {
+    recovered: [true, false], partial: [true, false], newer: [false, false], readOnly: [false, false], saveFailed: [false, true],
+    otherTab: [false, false], noTabLock: [false, false],
+  };
   for (const [kind, [dismissable, retry]] of Object.entries(cases)) {
-    const m = storageMessage({ kind, keptKey: 'k', dropped: 2, version: 2 });
+    const status = { kind, keptKey: 'k', dropped: 2, version: 2 };
+    const m = storageMessage(status);
     assert.ok(m && m.title && m.body, kind);
     assert.equal(m.dismissable, dismissable, `${kind} dismissable`);
     assert.equal(m.retry, retry, `${kind} retry`);
+    assert.equal(m.readOnly, !canSave(status), `${kind}: the notice says read-only exactly when saving is off`);
   }
   assert.match(storageMessage({ kind: 'partial', keptKey: 'k', dropped: 1 }).title, /^1 saved item /);
 });
@@ -432,4 +443,249 @@ test('known limit: two healthy web tabs saving in turn keep only the last save (
   const final = JSON.parse(s.data.get(STORE_KEY)).state;
   assert.equal(final.xp, 1);
   assert.ok(!final.projects.some((p) => p.id === 'from-tab-a-100'), 'tab A’s project is overwritten by tab B’s save');
+});
+
+// ---- Web tabs: a synthetic Web Locks manager (one exclusive holder, ifAvailable, async callbacks, release on
+// close or crash, steal) and synthetic tabs that run the store's sequence over one shared storage.
+function fakeLocks({ never = false } = {}) {
+  let holder = null;
+  const requests = [];
+  return {
+    requests,
+    get held() { return holder !== null; },
+    request(name, options, callback) {
+      requests.push(name);
+      if (never) return new Promise(() => {});
+      return new Promise((resolve, reject) => {
+        queueMicrotask(async () => {
+          if (holder && options.ifAvailable) return resolve(await callback(null));
+          const entry = { reject, release: () => { if (holder === entry) holder = null; } };
+          holder = entry;
+          const held = callback({ name });
+          if (!held || typeof held.then !== 'function') { entry.release(); return resolve(held); }
+          entry.close = () => entry.release(); // tab closed or crashed: the browser releases, the page is gone
+          held.then((v) => { entry.release(); resolve(v); }, (e) => { entry.release(); reject(e); });
+        });
+      });
+    },
+    closeHolder() { holder?.close?.(); },
+    steal() { const h = holder; holder = null; h?.reject(new DOMException('stolen', 'AbortError')); },
+  };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+// One tab, running what the store does: read, wait, apply the answer, then try an edit and save it.
+async function openTab(storage, locks, { timeoutMs = 50 } = {}) {
+  const read = readState(storage, defaults(), NOW);
+  const tab = { read, state: read.state, status: canSave(read.status) ? { kind: 'waiting' } : read.status, writesAtStart: storage.writes.length };
+  const ownership = requestTabOwnership(locks, timeoutMs);
+  tab.ownership = ownership;
+  tab.stop = watchOwnership(
+    ownership,
+    (o) => { if (tab.status.kind === 'waiting') tab.status = statusAfterOwnership(storage, o, read, tab.state, NOW); },
+    () => { tab.status = { kind: 'otherTab' }; },
+  );
+  tab.edit = (xp) => {
+    if (!canSave(tab.status)) return false; // read-only: refused, like the store's update()
+    tab.state = { ...tab.state, xp };
+    return saveState(storage, tab.state, NOW);
+  };
+  await tick();
+  return tab;
+}
+
+test('web: the first tab owns and saves; a second tab is read-only, refuses edits and never writes', async () => {
+  const s = fakeStorage({ [STORE_KEY]: envelope(defaults()) });
+  const locks = fakeLocks();
+  const a = await openTab(s, locks);
+  const b = await openTab(s, locks);
+  assert.equal(a.status.kind, 'ok');
+  assert.equal(b.status.kind, 'otherTab');
+  const before = s.writes.length;
+  assert.equal(b.edit(5), false, 'edit refused, not kept on screen and lost');
+  assert.equal(s.writes.length, before);
+  assert.equal(a.edit(6), true);
+  assert.equal(JSON.parse(s.data.get(STORE_KEY)).state.xp, 6);
+  assert.equal(locks.requests.length, 2, 'each tab asked exactly once');
+});
+
+test('web: two tabs on a broken save: only the owner keeps the copy and replaces it, once', async () => {
+  const raw = '{"v":1,"state":{';
+  const s = fakeStorage({ [STORE_KEY]: raw });
+  const locks = fakeLocks();
+  const [a, b] = await Promise.all([openTab(s, locks), openTab(s, locks)]);
+  const kinds = [a.status.kind, b.status.kind].sort();
+  assert.deepEqual(kinds, ['otherTab', 'recovered']);
+  assert.equal(s.writes.filter((k) => k.startsWith(KEPT_PREFIX)).length, 1, 'the copy is written exactly once');
+  assert.equal(s.writes.filter((k) => k === STORE_KEY).length, 1, 'the main save is replaced exactly once');
+  assert.equal(s.data.get(keptKeyFor(raw)), raw);
+});
+
+test('web: closing or crashing the owner releases the lock; only a freshly opened tab takes over', async () => {
+  for (const ending of ['close', 'crash']) {
+    const s = fakeStorage({ [STORE_KEY]: envelope(defaults()) });
+    const locks = fakeLocks();
+    const a = await openTab(s, locks);
+    const b = await openTab(s, locks);
+    a.edit(10);
+    locks.closeHolder(); // closing and crashing look the same to the browser: the page is gone
+    assert.equal(locks.held, false, `${ending}: lock released`);
+    await tick();
+    assert.equal(b.status.kind, 'otherTab', `${ending}: an open read-only tab doesn't take over by itself`);
+    const c = await openTab(s, locks); // a reload: a fresh read, then the lock
+    assert.equal(c.status.kind, 'ok', `${ending}: the reloaded tab owns`);
+    assert.equal(c.state.xp, 10, `${ending}: and starts from the latest save`);
+  }
+});
+
+test('web: a tab whose save changed between its read and getting the lock stays read-only, writing nothing', async () => {
+  const s = fakeStorage({ [STORE_KEY]: envelope(defaults()) });
+  const locks = fakeLocks();
+  const a = await openTab(s, locks);
+  // Tab B reads now, but A saves and closes before B's lock request is answered.
+  const read = readState(s, defaults(), NOW);
+  a.edit(42);
+  locks.closeHolder();
+  const before = s.writes.length;
+  const ownership = requestTabOwnership(locks, 50);
+  const status = statusAfterOwnership(s, await ownership.result, read, read.state, NOW);
+  assert.equal(await ownership.result, 'owner', 'B does get the lock');
+  assert.equal(status.kind, 'otherTab', 'but its read is stale, so it stays read-only');
+  assert.equal(s.writes.length, before);
+  assert.equal(JSON.parse(s.data.get(STORE_KEY)).state.xp, 42, "A's save survives");
+});
+
+test('web: stale broken-save read: the owner re-reads under the lock and does not recover over a newer save', async () => {
+  const raw = 'not json';
+  const s = fakeStorage({ [STORE_KEY]: raw });
+  const read = readState(s, defaults(), NOW); // this tab saw the broken save
+  s.data.set(STORE_KEY, envelope({ ...defaults(), xp: 99 })); // another tab fixed it and saved before our lock
+  const ownership = requestTabOwnership(fakeLocks(), 50);
+  const status = statusAfterOwnership(s, await ownership.result, read, read.state, NOW);
+  assert.equal(status.kind, 'otherTab');
+  assert.equal(JSON.parse(s.data.get(STORE_KEY)).state.xp, 99);
+  assert.equal(keptKeys(s).length, 0, 'no copy of text that is no longer there');
+});
+
+test('web: no Web Locks, a failing request, or no answer in time: read-only, no writes', async () => {
+  const throwing = { request() { throw new Error('nope'); } };
+  const rejecting = { request: () => Promise.reject(new Error('nope')) };
+  for (const [name, locks] of [['missing', undefined], ['throws', throwing], ['rejects', rejecting], ['never answers', fakeLocks({ never: true })]]) {
+    const s = fakeStorage({ [STORE_KEY]: '{broken' });
+    const tab = await openTab(s, locks, { timeoutMs: 20 });
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(tab.status.kind, 'noTabLock', name);
+    assert.equal(tab.edit(1), false, `${name}: edits refused`);
+    assert.equal(s.writes.length, 0, `${name}: nothing written, not even recovery`);
+  }
+});
+
+test('web: an answer that arrives after the timeout is released at once, so it never locks out other tabs', async () => {
+  let grant;
+  const locks = fakeLocks();
+  const slow = { request: (n, o, cb) => new Promise((res) => { grant = () => locks.request(n, o, cb).then(res); }) };
+  const ownership = requestTabOwnership(slow, 10);
+  assert.equal(await ownership.result, 'unsupported');
+  grant();
+  await tick();
+  await tick();
+  assert.equal(locks.held, false, 'the late grant was released');
+  const next = requestTabOwnership(locks, 50);
+  assert.equal(await next.result, 'owner', 'a new tab can still own');
+});
+
+test('web: losing the lock while open (another script steals it) makes the tab read-only before any further write', async () => {
+  const s = fakeStorage({ [STORE_KEY]: envelope(defaults()) });
+  const locks = fakeLocks();
+  const a = await openTab(s, locks);
+  assert.equal(a.edit(1), true);
+  locks.steal();
+  await tick();
+  assert.equal(a.status.kind, 'otherTab');
+  const before = s.writes.length;
+  assert.equal(a.edit(2), false);
+  assert.equal(s.writes.length, before);
+});
+
+test('React lifecycle: mount, unmount, mount again, async answer: one request, one answer applied, no stale callback', async () => {
+  const raw = '{"v":1,"state":{';
+  const s = fakeStorage({ [STORE_KEY]: raw });
+  const locks = fakeLocks();
+  const ownership = requestTabOwnership(locks, 50); // once per page, like the store's globalThis cache
+  const applied = [];
+  let status = { kind: 'waiting' };
+  const read = readState(s, defaults(), NOW);
+  const mount = (name) =>
+    watchOwnership(
+      ownership,
+      (o) => {
+        applied.push(name);
+        if (status.kind === 'waiting') status = statusAfterOwnership(s, o, read, read.state, NOW);
+      },
+      () => applied.push(`${name} lost`),
+    );
+  const stopFirst = mount('first'); // StrictMode: mount, unmount, mount again, all before the answer
+  stopFirst();
+  const stopSecond = mount('second');
+  await tick();
+  assert.deepEqual(applied, ['second'], 'the unmounted copy ignores the answer');
+  assert.equal(status.kind, 'recovered');
+  assert.equal(locks.requests.length, 1, 'the lock was requested once');
+  assert.equal(s.writes.filter((k) => k.startsWith(KEPT_PREFIX)).length, 1, 'recovery ran once');
+  stopSecond(); // full unmount, then a later remount reuses the answer and the held lock
+  const stopThird = mount('third');
+  await tick();
+  assert.equal(applied.at(-1), 'third');
+  assert.equal(s.writes.filter((k) => k.startsWith(KEPT_PREFIX)).length, 1, 'still recovered only once');
+  locks.steal();
+  await tick();
+  assert.equal(applied.at(-1), 'third lost', 'only the mounted copy hears about a lost lock');
+  assert.ok(!applied.includes('second lost') && !applied.includes('first lost'));
+  stopThird();
+});
+
+// openTab without waiting for the answer, so edits can be tried while ownership is pending.
+function startTab(storage, locks, timeoutMs) {
+  const read = readState(storage, defaults(), NOW);
+  const tab = { state: read.state, status: canSave(read.status) ? { kind: 'waiting' } : read.status, tried: [] };
+  const ownership = requestTabOwnership(locks, timeoutMs);
+  watchOwnership(ownership, (o) => { if (tab.status.kind === 'waiting') tab.status = statusAfterOwnership(storage, o, read, tab.state, NOW); }, () => { tab.status = { kind: 'otherTab' }; });
+  tab.edit = (xp) => {
+    tab.tried.push(xp);
+    if (!canSave(tab.status)) return false;
+    tab.state = { ...tab.state, xp };
+    return saveState(storage, tab.state, NOW);
+  };
+  tab.ownership = ownership;
+  return tab;
+}
+const delayedLocks = (ms) => {
+  const real = fakeLocks();
+  return { real, request: (n, o, cb) => new Promise((res, rej) => setTimeout(() => real.request(n, o, cb).then(res, rej), ms)) };
+};
+
+for (const [name, grantMs, timeoutMs, expected] of [
+  ['delayed grant inside the timeout', 30, 50, 'ok'],
+  ['grant after the timeout', 60, 20, 'noTabLock'],
+]) {
+  test(`web, ${name}: edits while pending are refused, not queued, and never applied later`, async () => {
+    const s = fakeStorage({ [STORE_KEY]: envelope({ ...defaults(), xp: 5 }) });
+    const tab = startTab(s, delayedLocks(grantMs), timeoutMs);
+    assert.equal(tab.status.kind, 'waiting');
+    assert.equal(tab.edit(111), false, 'refused while pending');
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(tab.edit(222), false, 'still refused');
+    assert.equal(s.writes.length, 0, 'nothing written while pending');
+    await new Promise((r) => setTimeout(r, grantMs + 20));
+    assert.equal(tab.status.kind, expected);
+    assert.equal(tab.state.xp, 5, 'the refused edits were not applied when the answer came');
+    assert.equal(JSON.parse(s.data.get(STORE_KEY)).state.xp, 5, 'nor saved');
+    assert.equal(tab.edit(333), expected === 'ok', 'a new edit after the answer works only if this tab owns');
+    assert.equal(JSON.parse(s.data.get(STORE_KEY)).state.xp, expected === 'ok' ? 333 : 5);
+  });
+}
+
+test('pending has a full-screen message instead of a banner', () => {
+  assert.equal(storageMessage({ kind: 'waiting' }), null);
+  assert.ok(PENDING_MESSAGE.length > 0);
 });

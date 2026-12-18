@@ -46,7 +46,7 @@ export default function NewProject() {
       key: key.trim() || 'C major',
       sections: t.sections.map((s) => ({ name: s, sketched: false })),
     });
-    router.replace(`/projects/${id}` as never);
+    if (id) router.replace(`/projects/${id}` as never); // '' when read-only: stay on the form, the notice explains why
   };
 
   return (

@@ -57,9 +57,13 @@ export type PersistStatus =
   | { kind: 'partial'; keptKey: string; dropped: number } // some saved values were invalid; a copy was kept
   | { kind: 'newer'; version: number } // saved by a newer app; never written over
   | { kind: 'readOnly' } // storage could not be read, or a copy could not be kept
-  | { kind: 'saveFailed' }; // the last save failed; the next change or a retry tries again
+  | { kind: 'saveFailed' } // the last save failed; the next change or a retry tries again
+  | { kind: 'waiting' } // web: asking the browser whether this tab may save
+  | { kind: 'otherTab' } // web: another tab saves, or saved since this tab started; this tab never writes
+  | { kind: 'noTabLock' }; // web: tabs can't be coordinated here, so this tab never writes
 
-export const canSave = (s: PersistStatus) => s.kind !== 'newer' && s.kind !== 'readOnly';
+const NO_SAVE: PersistStatus['kind'][] = ['newer', 'readOnly', 'waiting', 'otherTab', 'noTabLock'];
+export const canSave = (s: PersistStatus) => !NO_SAVE.includes(s.kind);
 
 // Older save versions convert step by step to SAVE_VERSION. A version with no step here is unreadable.
 const MIGRATIONS: Record<number, (state: unknown) => unknown> = {};
@@ -180,15 +184,26 @@ export function keepCopy(storage: KeyValueStorage, raw: string): string | null {
   }
 }
 
-export function loadState(storage: KeyValueStorage | undefined, defaults: State, now: Date): { state: State; status: PersistStatus } {
-  if (storage === undefined) return { state: defaults, status: { kind: 'readOnly' } };
+// What a launch found. `raw` is the main save's text as read (undefined if it couldn't be read).
+// `recover` is set when that text must be kept before anything replaces it.
+export type ReadResult = {
+  state: State;
+  status: PersistStatus;
+  raw: string | null | undefined;
+  recover: { raw: string; readable: boolean; dropped: number } | null;
+};
+
+// Reads the saved state. Never writes.
+export function readState(storage: KeyValueStorage | undefined, defaults: State, now: Date): ReadResult {
+  const none = { raw: undefined, recover: null };
+  if (storage === undefined) return { state: defaults, status: { kind: 'readOnly' }, ...none };
   let raw: string | null;
   try {
     raw = storage.getItem(STORE_KEY);
   } catch {
-    return { state: defaults, status: { kind: 'readOnly' } };
+    return { state: defaults, status: { kind: 'readOnly' }, ...none };
   }
-  if (raw === null) return { state: defaults, status: { kind: 'ok' } };
+  if (raw === null) return { state: defaults, status: { kind: 'ok' }, raw, recover: null };
 
   let envelope: unknown;
   try {
@@ -198,7 +213,7 @@ export function loadState(storage: KeyValueStorage | undefined, defaults: State,
   }
   let version = isObj(envelope) ? envelope.v : undefined;
   if (typeof version === 'number' && Number.isInteger(version) && version > SAVE_VERSION) {
-    return { state: defaults, status: { kind: 'newer', version } };
+    return { state: defaults, status: { kind: 'newer', version }, raw, recover: null };
   }
 
   let saved: unknown = isObj(envelope) ? envelope.state : undefined;
@@ -212,21 +227,127 @@ export function loadState(storage: KeyValueStorage | undefined, defaults: State,
   // Minutes practised only count for the day they were saved on.
   if (readable && isObj(envelope) && envelope.day !== localDay(now)) state = { ...state, minutesToday: 0 };
 
-  if (readable && restored.dropped === 0) return { state, status: { kind: 'ok' } };
-  // Nothing is written until the original is safely kept. If keeping it fails, never write at all.
-  const keptKey = keepCopy(storage, raw);
-  if (keptKey === null) return { state, status: { kind: 'readOnly' } };
-  // Replace the main save only if it still holds the text just copied: another web tab may have saved meanwhile.
-  // shortcut: this check and the write are not atomic across tabs (browsers have no cross-tab lock).
-  // If the write fails, the next launch finds the same text and reuses the same verified copy.
-  let unchanged = false;
+  if (readable && restored.dropped === 0) return { state, status: { kind: 'ok' }, raw, recover: null };
+  return { state, status: { kind: 'ok' }, raw, recover: { raw, readable, dropped: restored.dropped } };
+}
+
+const mainUnchanged = (storage: KeyValueStorage, raw: string | null | undefined) => {
   try {
-    unchanged = storage.getItem(STORE_KEY) === raw;
+    return raw !== undefined && storage.getItem(STORE_KEY) === raw;
   } catch {
-    unchanged = false;
+    return false;
   }
-  if (unchanged) saveState(storage, state, now);
-  return { state, status: readable ? { kind: 'partial', keptKey, dropped: restored.dropped } : { kind: 'recovered', keptKey } };
+};
+
+// Keeps an exact copy of a broken save, then replaces it with `state`. Nothing is written until the copy
+// is verified, and the main save is replaced only if it still holds the copied text.
+// If that write fails, the next launch finds the same text and reuses the same verified copy.
+export function commitRecovery(storage: KeyValueStorage, recover: NonNullable<ReadResult['recover']>, state: State, now: Date): PersistStatus {
+  const keptKey = keepCopy(storage, recover.raw);
+  if (keptKey === null) return { kind: 'readOnly' };
+  if (mainUnchanged(storage, recover.raw)) saveState(storage, state, now);
+  return recover.readable ? { kind: 'partial', keptKey, dropped: recover.dropped } : { kind: 'recovered', keptKey };
+}
+
+// One launch where no other instance can write at the same time (iOS, Android, or the web tab that owns the lock).
+export function loadState(storage: KeyValueStorage | undefined, defaults: State, now: Date): { state: State; status: PersistStatus } {
+  const read = readState(storage, defaults, now);
+  if (read.recover === null || storage === undefined) return { state: read.state, status: read.status };
+  return { state: read.state, status: commitRecovery(storage, read.recover, read.state, now) };
+}
+
+// Web tabs share one storage. Only the tab holding this browser lock writes; the browser releases it
+// when that tab closes. Other tabs never queue for it, since they'd then write data read before it changed.
+export const TAB_LOCK = 'dawbot.store';
+export type TabLocks = {
+  request(name: string, options: { ifAvailable: boolean }, callback: (lock: unknown) => Promise<void> | void): Promise<unknown>;
+};
+export type Ownership = 'owner' | 'otherTab' | 'unsupported';
+
+export type TabOwnership = {
+  result: Promise<Ownership>;
+  // Called if ownership ends while the tab is open (another script took the lock with `steal`). Returns an unsubscribe.
+  onLost(listener: () => void): () => void;
+};
+
+// Asks once whether this tab may write. The lock is held until the tab closes, unless the answer came too late,
+// in which case it's released straight away so it can't lock out other tabs.
+export function requestTabOwnership(locks: TabLocks | undefined, timeoutMs = 3000): TabOwnership {
+  const listeners = new Set<() => void>();
+  let owned = false;
+  let lost = false;
+  const markLost = () => {
+    if (!owned || lost) return;
+    lost = true;
+    for (const l of [...listeners]) l();
+  };
+  const result = new Promise<Ownership>((resolve) => {
+    let settled = false;
+    const done = (o: Ownership) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(o);
+    };
+    // No answer in time: treat as unsupported, so this tab never writes.
+    const timer = setTimeout(() => done('unsupported'), timeoutMs);
+    if (!locks) return done('unsupported');
+    try {
+      locks
+        .request(TAB_LOCK, { ifAvailable: true }, (lock) => {
+          if (settled) return; // answered too late: release it again
+          if (lock === null) return done('otherTab');
+          owned = true;
+          done('owner');
+          return new Promise<void>(() => {}); // held until this tab closes
+        })
+        // The request settles only when a held lock ends early; before a grant it means the API failed.
+        .then(markLost, () => (owned ? markLost() : done('unsupported')));
+    } catch {
+      done('unsupported');
+    }
+  });
+  return {
+    result,
+    onLost: (listener) => {
+      listeners.add(listener);
+      if (lost) listener();
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+// Connects one mounted store to the tab's ownership. Safe to mount, unmount and mount again (React StrictMode,
+// fast refresh): callbacks from an unmounted store do nothing, and its listener is removed.
+export function watchOwnership(ownership: TabOwnership, onResult: (o: Ownership) => void, onLost: () => void): () => void {
+  let live = true;
+  void ownership.result.then((o) => {
+    if (live) onResult(o);
+  });
+  const unsubscribe = ownership.onLost(() => {
+    if (live) onLost();
+  });
+  return () => {
+    live = false;
+    unsubscribe();
+  };
+}
+
+// What a web tab may do once the browser has answered. Only the owner writes, and only if the save is
+// still exactly what this tab read at startup.
+export function statusAfterOwnership(storage: KeyValueStorage | undefined, ownership: Ownership, read: ReadResult, state: State, now: Date): PersistStatus {
+  if (ownership === 'otherTab') return { kind: 'otherTab' };
+  if (ownership === 'unsupported' || storage === undefined) return { kind: 'noTabLock' };
+  if (!canSave(read.status)) return read.status;
+  if (!mainUnchanged(storage, read.raw)) {
+    try {
+      storage.getItem(STORE_KEY);
+    } catch {
+      return { kind: 'readOnly' };
+    }
+    return { kind: 'otherTab' };
+  }
+  return read.recover ? commitRecovery(storage, read.recover, state, now) : read.status;
 }
 
 export function saveState(storage: KeyValueStorage | undefined, state: State, now: Date): boolean {
