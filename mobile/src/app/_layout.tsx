@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { PendingGate, StorageNotice } from '../components/StorageNotice';
 import { StoreProvider } from '../store';
 import { colors } from '../theme';
 
@@ -16,16 +17,19 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-          <Stack.Screen name="lesson/start" options={{ presentation: 'transparentModal', animation: 'fade' }} />
-          <Stack.Screen name="lesson/complete" options={{ animation: 'fade', gestureEnabled: false }} />
-          <Stack.Screen name="ideas/record" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="projects/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="projects/send" options={{ presentation: 'modal' }} />
-        </Stack>
+        <PendingGate>
+          <StorageNotice />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="lesson/start" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+            <Stack.Screen name="lesson/complete" options={{ animation: 'fade', gestureEnabled: false }} />
+            <Stack.Screen name="ideas/record" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="projects/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="projects/send" options={{ presentation: 'modal' }} />
+          </Stack>
+        </PendingGate>
       </StoreProvider>
     </SafeAreaProvider>
   );

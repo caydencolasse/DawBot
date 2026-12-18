@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, ChevronRight, CircleQuestionMark, CreditCard, Laptop, LogOut, Music, RefreshCw, Shield, Target, Volume2, type LucideIcon } from 'lucide-react-native';
+import { Archive, Bell, ChevronRight, CircleQuestionMark, CreditCard, Laptop, LogOut, Music, RefreshCw, Shield, Target, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Card, NavHeader, Screen, T, Toggle } from '../components/ui';
@@ -15,9 +15,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function NavRow({ icon: Icon, title, value, last }: { icon: LucideIcon; title: string; value?: string; last?: boolean }) {
+function NavRow({ icon: Icon, title, value, last, onPress }: { icon: LucideIcon; title: string; value?: string; last?: boolean; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole="button" style={{ height: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ height: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
       <Icon size={20} color={colors.text2} strokeWidth={1.75} />
       <T style={{ flex: 1 }}>{title}</T>
       {value ? <T v="small">{value}</T> : null}
@@ -62,6 +62,7 @@ export default function Settings() {
         <Group title="Account">
           <NavRow icon={CreditCard} title="Subscription" value="Free trial" />
           <NavRow icon={Shield} title="Privacy and data" />
+          <NavRow icon={Archive} title="Kept copies" onPress={() => router.push('/kept-copies' as never)} />
           <NavRow icon={CircleQuestionMark} title="Help and support" last />
         </Group>
         <Button label="Sign out" variant="ghost" icon={LogOut} onPress={() => router.replace('/onboarding' as never)} style={{ marginTop: 8 }} />

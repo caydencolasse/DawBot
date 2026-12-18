@@ -23,8 +23,11 @@ export default function ChordSketch() {
   const remove = (i: number) => setSlots((s) => s.filter((_, j) => j !== i));
 
   const save = () => {
-    addIdea({ kind: 'chords', title: 'Chord loop', meta: `Just now · ${slots.map(chordFor).join(' ')} · 92 BPM`, projectId: 'night-drive', section: 'Verse' });
-    router.replace('/projects/night-drive' as never);
+    // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
+    if (
+      addIdea({ kind: 'chords', title: 'Chord loop', meta: `Just now · ${slots.map(chordFor).join(' ')} · 92 BPM`, projectId: 'night-drive', section: 'Verse' })
+    )
+      router.replace('/projects/night-drive' as never);
   };
 
   return (
