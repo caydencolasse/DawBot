@@ -117,6 +117,26 @@ target_link_libraries(DawBotHelper
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 
+# Opt-in local ad-hoc signing. Makefile/Ninja builds change bundles (PkgInfo, VST3 moduleinfo.json)
+# after JUCE's own signing check, which leaves signatures invalid. These POST_BUILD steps are added
+# after every JUCE step, so they run last. Xcode signs bundles itself, so it is left alone.
+option(DAWBOT_ADHOC_SIGN "macOS: ad-hoc re-sign bundles after the final build step (local testing only)" OFF)
+if(DAWBOT_ADHOC_SIGN AND APPLE)
+    if(CMAKE_GENERATOR STREQUAL "Xcode")
+        message(WARNING "DAWBOT_ADHOC_SIGN is ignored with the Xcode generator, which signs bundles itself")
+    else()
+        # shortcut: bundles copied by DAWBOT_COPY_PLUGIN_AFTER_BUILD rely on JUCE's pre-copy signing check, not this step.
+        foreach(target DawBot_AU DawBot_VST3 DawBot_Standalone DawBotHelper)
+            if(TARGET ${target})
+                add_custom_command(TARGET ${target} POST_BUILD
+                    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_DIR:${target}>"
+                    COMMAND codesign --verify --strict "$<TARGET_BUNDLE_DIR:${target}>"
+                    VERBATIM)
+            endif()
+        endforeach()
+    endif()
+endif()
+
 option(DAWBOT_BUILD_TESTS "Build native workspace and UI regression tests" OFF)
 if(DAWBOT_BUILD_TESTS)
     enable_testing()
