@@ -21,6 +21,8 @@ Checks:
 ```bash
 npm run typecheck       # tsc --noEmit
 npm run lint            # expo lint
+npm run test:data       # lesson chords match the piano keys they light up
+npm run test:persist    # saving and restoring, with synthetic broken, newer-version and failing storage
 ```
 
 ## Screens and routes
@@ -48,7 +50,8 @@ npm run lint            # expo lint
 src/app/            routes (Expo Router); _layout.tsx loads fonts and the store
 src/components/     ui.tsx (buttons, cards, chips, headers, piano, waveform), lesson.tsx, ideas.tsx
 src/data/           lesson content
-src/store.tsx       in-memory app state (DAW, goals, streak, XP, ideas, projects)
+src/store.tsx       app state (DAW, goals, streak, XP, ideas, projects), saved on the device
+src/data/persist.ts save format, validation and recovery rules for the stored state
 src/theme.ts        colors, fonts, type scale (shared with the plugin's look)
 assets/images/      robot renders, logo, DAW icons
 ```
@@ -63,7 +66,11 @@ Search the code for `TODO(` to find each one.
 - **Audio:** recording, playback of lesson loops and sketches (`expo-audio`), and hum-to-MIDI on the
   server.
 - **Ask:** wire to `server/coach.mjs` with a mobile mode (no screen capture, no DAW actions).
-- **Persistence:** the store is in memory; persist with `expo-sqlite` or the API.
+- **Persistence:** the store is saved on the device under `dawbot.store` (`expo-sqlite`'s `localStorage` on iOS and
+  Android, the browser's on web). Saved data that can't be read or is partly invalid is copied to a
+  `dawbot.store.kept.<time>` key before anything replaces it. A save from a newer app version is never written over,
+  and storage problems show a notice above every screen. Kept copies can't be viewed or exported in the app yet, and
+  nothing syncs to the API.
 - Leaderboard names are placeholders.
 
 ## Ship it

@@ -1,42 +1,25 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { DawId } from './assets';
+import 'expo-sqlite/localStorage/install'; // SQLite-backed globalThis.localStorage on device; no-op on web
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  canSave,
+  loadState,
+  nextIdAfter,
+  saveState,
+  type DawId,
+  type Idea,
+  type Level,
+  type PersistStatus,
+  type Project,
+  type State,
+  type Topic,
+} from './data/persist';
 
-export type Level = 'new' | 'starting' | 'tracks' | 'releasing';
-export type Topic = 'beats' | 'chords' | 'vocals' | 'sound' | 'mixing' | 'arrangement' | 'theory' | 'daw';
-export type IdeaKind = 'hum' | 'chords' | 'beat' | 'note';
-
-export type Idea = {
-  id: string;
-  kind: IdeaKind;
-  title: string;
-  meta: string;
-  projectId: string | null;
-  section?: string;
-};
-
-export type Project = {
-  id: string;
-  name: string;
-  daw: string;
-  bpm: number;
-  key: string;
-  status: 'synced' | 'phone' | 'studio';
-  sections: { name: string; sketched: boolean }[];
-};
-
-type State = {
-  daw: DawId;
-  level: Level;
-  topics: Topic[];
-  dailyMinutes: number;
-  streak: number;
-  xp: number;
-  minutesToday: number;
-  ideas: Idea[];
-  projects: Project[];
-};
+export type { Idea, IdeaKind, Level, Project, Topic } from './data/persist';
 
 type Actions = {
+  storage: PersistStatus;
+  retrySave: () => void;
+  dismissStorageNotice: () => void;
   setDaw: (d: DawId) => void;
   setLevel: (l: Level) => void;
   toggleTopic: (t: Topic) => void;
@@ -73,30 +56,70 @@ const initialState: State = {
 };
 
 let nextId = 100;
+const device = globalThis.localStorage as Storage | undefined;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>(initialState);
+  // Loaded synchronously so the first screen never flashes the sample data over saved data.
+  const [loaded] = useState(() => {
+    const result = loadState(device, initialState, new Date());
+    nextId = nextIdAfter(result.state);
+    if (result.status.kind !== 'ok') console.warn(`[store] storage: ${result.status.kind}`);
+    return result;
+  });
+  const [state, setState] = useState<State>(loaded.state);
+  const [storage, setStorage] = useState<PersistStatus>(loaded.status);
+  // Handlers read and write these so each change is saved right away, outside render and effects.
+  const current = useRef({ state: loaded.state, storage: loaded.status });
+
+  const setStatus = (next: PersistStatus) => {
+    current.current.storage = next;
+    setStorage(next);
+  };
+  const save = (next: State) => {
+    if (!canSave(current.current.storage)) return; // newer-version or unreadable storage: never written over
+    const ok = saveState(device, next, new Date());
+    if (!ok) console.warn('[store] storage: save failed');
+    const kind = current.current.storage.kind;
+    if (!ok && kind !== 'saveFailed') setStatus({ kind: 'saveFailed' });
+    if (ok && kind === 'saveFailed') setStatus({ kind: 'ok' });
+  };
+  const update = (change: (s: State) => State) => {
+    const next = change(current.current.state);
+    current.current.state = next;
+    setState(next);
+    save(next);
+  };
 
   const value = useMemo<State & Actions>(
     () => ({
       ...state,
-      setDaw: (daw) => setState((s) => ({ ...s, daw })),
-      setLevel: (level) => setState((s) => ({ ...s, level })),
-      toggleTopic: (t) =>
-        setState((s) => ({ ...s, topics: s.topics.includes(t) ? s.topics.filter((x) => x !== t) : [...s.topics, t] })),
-      setDailyMinutes: (dailyMinutes) => setState((s) => ({ ...s, dailyMinutes })),
+      storage,
+      retrySave: () => save(current.current.state),
+      // Only notices about something already handled can be dismissed; ongoing problems stay visible.
+      dismissStorageNotice: () => {
+        const kind = current.current.storage.kind;
+        if (kind === 'recovered' || kind === 'partial') setStatus({ kind: 'ok' });
+      },
+      setDaw: (daw) => update((s) => ({ ...s, daw })),
+      setLevel: (level) => update((s) => ({ ...s, level })),
+      toggleTopic: (t) => update((s) => ({ ...s, topics: s.topics.includes(t) ? s.topics.filter((x) => x !== t) : [...s.topics, t] })),
+      setDailyMinutes: (dailyMinutes) => update((s) => ({ ...s, dailyMinutes })),
       completeLesson: (xp, minutes) =>
-        setState((s) => ({ ...s, xp: s.xp + xp, minutesToday: s.minutesToday + minutes, streak: s.minutesToday === 0 ? s.streak + 1 : s.streak })),
-      addIdea: (idea) => setState((s) => ({ ...s, ideas: [{ ...idea, id: `i${nextId++}` }, ...s.ideas] })),
+        update((s) => ({ ...s, xp: s.xp + xp, minutesToday: s.minutesToday + minutes, streak: s.minutesToday === 0 ? s.streak + 1 : s.streak })),
+      addIdea: (idea) => {
+        const id = `i${nextId++}`;
+        update((s) => ({ ...s, ideas: [{ ...idea, id }, ...s.ideas] }));
+      },
       addProject: (p) => {
         const id = `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${nextId++}`;
-        setState((s) => ({ ...s, projects: [{ ...p, id, status: 'phone' }, ...s.projects] }));
+        update((s) => ({ ...s, projects: [{ ...p, id, status: 'phone' }, ...s.projects] }));
         return id;
       },
       sendToStudio: (projectId) =>
-        setState((s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, status: 'synced' } : p)) })),
+        update((s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, status: 'synced' } : p)) })),
     }),
-    [state],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest values from `current`
+    [state, storage],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -1,4 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
+import type { DawId } from './data/persist';
 
 export const images = {
   logo: require('../assets/images/logo-white.png') as ImageSourcePropType,
@@ -6,7 +7,7 @@ export const images = {
   robotWave: require('../assets/images/dawbot-wave.jpg') as ImageSourcePropType,
 };
 
-export type DawId = 'ableton' | 'logic' | 'fl' | 'protools' | 'studiopro' | 'cubase' | 'garageband' | 'unsure';
+export type { DawId } from './data/persist';
 
 export const DAWS: { id: DawId; name: string; icon: ImageSourcePropType | null }[] = [
   { id: 'ableton', name: 'Ableton Live', icon: require('../assets/images/daw/ableton.png') },
