@@ -24,6 +24,6 @@ inline juce::StringArray lessonBodies()
              juce::String::fromUTF8("Listen to your reference and choose a small phrase with a clear beginning. Start simple—you can change the length as you hear it repeat."),
              "Repeat your slice in a short pattern. Leave a few gaps, then vary one repetition. Compare the rhythm with the drums in your session.",
              "Try a small change in pitch or filter tone. Add delay or reverb sparingly, and compare with the dry sound.",
-             "Listen in the full track. Adjust the timing and level, then save a version you can return to. Ask dawbot for help adapting the process to your DAW." };
+             "Listen in the full track. Adjust the timing and level, then save a version you can return to. Ask DAWbot for help adapting the process to your DAW." };
 }
 }

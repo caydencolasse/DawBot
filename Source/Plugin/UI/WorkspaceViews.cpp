@@ -101,7 +101,7 @@ void DawBotEditor::Interface::showHistory()
         {
             const auto title = h["title"].toString(); if (! title.containsIgnoreCase (filter)) continue;
             juce::String text;
-            if (auto* entries = h["entries"].getArray()) for (const auto& e : *entries) text << (e["role"].toString() == "you" ? "You: " : "dawbot: ") << e["text"].toString() << "\n\n";
+            if (auto* entries = h["entries"].getArray()) for (const auto& e : *entries) text << (e["role"].toString() == "you" ? "You: " : "DAWbot: ") << e["text"].toString() << "\n\n";
             ++count; body->add<Card> (title, juce::String::fromUTF8("Saved conversation · Read"), "history", [this, title, text] { savedTitle = title; savedText = text; navigate (DawBotScreen::saved); }, Card::Kind::row);
         }
     if (count == 0) notice ("No conversations to show", "Ask a question or adjust Save conversation history in Privacy & data.");
@@ -118,7 +118,7 @@ void DawBotEditor::Interface::showLearning()
         notice (progress == 5 ? "Completed: Your first vocal stutter" : "Your first vocal stutter", juce::String (progress) + " of 5 steps complete");
         if (juce::String ("Your first vocal stutter").containsIgnoreCase (filter))
             body->add<Card> ("Your first vocal stutter", "Take a short reference through slicing, repetition and finishing touches.", "play", [this, progress] { lessonStep = juce::jmin (4, progress); navigate (DawBotScreen::lesson); });
-        else notice ("No matching tutorial", "Try vocal or stutter, or ask dawbot for a walkthrough.");
+        else notice ("No matching tutorial", "Try vocal or stutter, or ask DAWbot for a walkthrough.");
         return;
     }
     if (howto)
@@ -150,7 +150,7 @@ void DawBotEditor::Interface::showArticle()
     const auto& a = guides()[(size_t) juce::jlimit (0, (int) guides().size()-1, articleIndex)];
     heading (a.title, juce::String::fromUTF8("Guide · ") + a.category); auto& row = body->add<Grid> (3, 12);
     action (row, "Save guide", [this, a] { startSave (a.title, a.body); }, Tone::primary);
-    action (row, "Ask dawbot", [this, title = a.title] { queueQuestion ("Help me apply this technique in " + proc.getHostName() + ": " + title); });
+    action (row, "Ask DAWbot", [this, title = a.title] { queueQuestion ("Help me apply this technique in " + proc.getHostName() + ": " + title); });
     action (row, "Back to guides", [this] { navigate (DawBotScreen::guides); }, Tone::ghost);
     body->add<Text> (a.body, 16, muted);
     if (articleIndex == 0) action (*body, "Start the tutorial", [this] { lessonStep = 0; navigate (DawBotScreen::lesson); }, Tone::primary);
@@ -178,7 +178,7 @@ void DawBotEditor::Interface::showLesson()
 void DawBotEditor::Interface::showSettings()
 {
     const bool tools = screen == DawBotScreen::tools, privacy = screen == DawBotScreen::privacy;
-    heading (tools ? "My tools" : privacy ? "Privacy & data" : "Settings", tools ? "Help dawbot recommend the tools that fit your setup." : privacy ? "Control what you share and what you keep." : "Make dawbot fit the way you work.");
+    heading (tools ? "My tools" : privacy ? "Privacy & data" : "Settings", tools ? "Help DAWbot recommend the tools that fit your setup." : privacy ? "Control what you share and what you keep." : "Make DAWbot fit the way you work.");
     auto& tabs = body->add<Grid> (4, 12);
     for (const auto& [label, dest] : std::initializer_list<std::pair<const char*, DawBotScreen>> { { "General", DawBotScreen::settings }, { "My tools", DawBotScreen::tools }, { "Privacy & data", DawBotScreen::privacy }, { "Help", DawBotScreen::help } })
         action (tabs, label, [this, dest] { navigate (dest); }, screen == dest ? Tone::selected : Tone::ghost);

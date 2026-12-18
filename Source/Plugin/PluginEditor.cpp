@@ -6,11 +6,11 @@ namespace
 class Brand : public juce::Button
 {
 public:
-    Brand (std::function<void()> action) : Button ("Home") { onClick = std::move (action); setTooltip ("Go to dawbot home"); }
+    Brand (std::function<void()> action) : Button ("Home") { onClick = std::move (action); setTooltip ("Go to DAWbot home"); }
     void paintButton (juce::Graphics& g, bool, bool) override
     {
         g.drawImageWithin (logo(), 0, 3, 42, 42, juce::RectanglePlacement::centred);
-        g.setColour (foreground); g.setFont (font (21, true)); g.drawText ("dawbot", 58, 0, 230, 28, juce::Justification::centredLeft);
+        g.setColour (foreground); g.setFont (font (21, true)); g.drawText ("DAWbot", 58, 0, 230, 28, juce::Justification::centredLeft);
         g.setColour (muted); g.setFont (font (13)); g.drawText ("Your studio companion", 58, 29, 230, 20, juce::Justification::centredLeft);
         if (hasKeyboardFocus (true)) { g.setColour (accent); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1), 8, 1); }
     }
@@ -239,7 +239,7 @@ void DawBotEditor::Interface::showChat()
     for (const auto& entry : proc.getEntries())
     {
         auto& card = body->add<Stack> (12, 24, true); card.panelColour = entry.role == "you" ? raised : surface;
-        card.add<Text> (entry.role == "you" ? "You" : "dawbot", 16, foreground, true); card.add<Text> (entry.text, 16, entry.role == "you" ? foreground : muted);
+        card.add<Text> (entry.role == "you" ? "You" : "DAWbot", 16, foreground, true); card.add<Text> (entry.text, 16, entry.role == "you" ? foreground : muted);
         if (entry.role == "dawbot")
             for (const auto& line : juce::StringArray::fromLines (entry.text))
             {
@@ -268,5 +268,5 @@ void DawBotEditor::Interface::showChat()
 }
 juce::String DawBotEditor::Interface::transcript() const
 {
-    juce::String text; for (const auto& e : proc.getEntries()) text << (e.role == "you" ? "You: " : "dawbot: ") << e.text << "\n\n"; return text;
+    juce::String text; for (const auto& e : proc.getEntries()) text << (e.role == "you" ? "You: " : "DAWbot: ") << e.text << "\n\n"; return text;
 }
