@@ -148,12 +148,31 @@ export function restoreState(v: Obj, defaults: State): { state: State; dropped: 
   };
 }
 
-// Copies raw saved text to a new kept key and reads it back. Returns the key, or null if it could not be kept.
-export function keepCopy(storage: KeyValueStorage, raw: string, now: Date): string | null {
+// 53-bit string hash (cyrb53). Only names kept copies; every use compares the full text.
+function hash53(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+// Kept copies are named after their content, so keeping the same text twice reuses one copy.
+export const keptKeyFor = (raw: string) => `${KEPT_PREFIX}${raw.length}-${hash53(raw)}`;
+
+// Keeps an exact copy of raw saved text and returns its key, or null if it can't be kept safely.
+// An existing copy is reused only if its text is identical; any other text at that key is left alone
+// and keeping fails, so nothing is ever overwritten or deleted.
+export function keepCopy(storage: KeyValueStorage, raw: string): string | null {
   try {
-    const base = KEPT_PREFIX + now.toISOString();
-    let key = base;
-    for (let n = 2; storage.getItem(key) !== null; n++) key = `${base}-${n}`;
+    const key = keptKeyFor(raw);
+    const existing = storage.getItem(key);
+    if (existing !== null) return existing === raw ? key : null;
     storage.setItem(key, raw);
     return storage.getItem(key) === raw ? key : null;
   } catch {
@@ -195,10 +214,18 @@ export function loadState(storage: KeyValueStorage | undefined, defaults: State,
 
   if (readable && restored.dropped === 0) return { state, status: { kind: 'ok' } };
   // Nothing is written until the original is safely kept. If keeping it fails, never write at all.
-  const keptKey = keepCopy(storage, raw, now);
+  const keptKey = keepCopy(storage, raw);
   if (keptKey === null) return { state, status: { kind: 'readOnly' } };
-  // shortcut: if this write fails, the next launch keeps another copy of the same text; dedupe if that matters.
-  saveState(storage, state, now);
+  // Replace the main save only if it still holds the text just copied: another web tab may have saved meanwhile.
+  // shortcut: this check and the write are not atomic across tabs (browsers have no cross-tab lock).
+  // If the write fails, the next launch finds the same text and reuses the same verified copy.
+  let unchanged = false;
+  try {
+    unchanged = storage.getItem(STORE_KEY) === raw;
+  } catch {
+    unchanged = false;
+  }
+  if (unchanged) saveState(storage, state, now);
   return { state, status: readable ? { kind: 'partial', keptKey, dropped: restored.dropped } : { kind: 'recovered', keptKey } };
 }
 

@@ -68,9 +68,13 @@ Search the code for `TODO(` to find each one.
 - **Ask:** wire to `server/coach.mjs` with a mobile mode (no screen capture, no DAW actions).
 - **Persistence:** the store is saved on the device under `dawbot.store` (`expo-sqlite`'s `localStorage` on iOS and
   Android, the browser's on web). Saved data that can't be read or is partly invalid is copied to a
-  `dawbot.store.kept.<time>` key before anything replaces it. A save from a newer app version is never written over,
-  and storage problems show a notice above every screen. Kept copies can't be viewed or exported in the app yet, and
-  nothing syncs to the API.
+  `dawbot.store.kept.<length>-<hash>` key, named after its content, and read back before anything replaces it.
+  Keeping the same text again reuses that copy; any other text at that key makes the app read-only. Kept copies are
+  never overwritten or deleted. A save from a newer app version is never written over, and storage problems show a
+  notice above every screen. Kept copies can't be viewed or exported in the app yet, and nothing syncs to the API.
+- **Several web tabs:** browsers give tabs no shared lock, so two tabs saving in turn keep only the last tab's save,
+  and a tab recovering a broken save can, in one narrow window, overwrite a save another tab just made. Kept copies
+  are unaffected. iOS and Android run one app instance, so this doesn't apply there.
 - Leaderboard names are placeholders.
 
 ## Ship it
