@@ -7,6 +7,7 @@ import { Button, Card, Row, Screen, T } from '../../components/ui';
 import { CURRENT_LESSON } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
@@ -18,6 +19,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 }
 
 export default function LessonComplete() {
+  useScheme();
   const { streak, completeLesson } = useStore();
   const recorded = useRef(false);
   useEffect(() => {

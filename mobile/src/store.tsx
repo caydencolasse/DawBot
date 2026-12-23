@@ -23,8 +23,22 @@ import {
 } from './data/persist';
 
 export type { Idea, IdeaKind, Level, Project, Topic } from './data/persist';
+export type Appearance = 'system' | 'light' | 'dark';
+
+// The theme choice is stored on its own key, apart from the app's saved data.
+const APPEARANCE_KEY = 'dawbot.appearance';
+function readAppearance(): Appearance {
+  try {
+    const v = globalThis.localStorage?.getItem(APPEARANCE_KEY);
+    return v === 'light' || v === 'dark' ? v : 'system';
+  } catch {
+    return 'system';
+  }
+}
 
 type Actions = {
+  appearance: Appearance;
+  setAppearance: (a: Appearance) => void;
   storage: PersistStatus;
   retrySave: () => void;
   dismissStorageNotice: () => void;
@@ -43,6 +57,7 @@ const StoreContext = createContext<(State & Actions) | null>(null);
 const SONG_SECTIONS = ['Intro', 'Verse', 'Hook', 'Verse 2', 'Bridge', 'Outro'];
 
 const initialState: State = {
+  appearance: 'system',
   daw: 'ableton',
   level: 'tracks',
   topics: ['beats', 'chords', 'sound', 'daw'],
@@ -75,6 +90,7 @@ const tab = globalThis as { __dawbotTabOwnership?: TabOwnership; navigator?: { l
 const ownership = web ? (tab.__dawbotTabOwnership ??= requestTabOwnership(tab.navigator?.locks)) : null;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const [appearance, setAppearanceState] = useState<Appearance>(readAppearance);
   // Read synchronously so the first screen never flashes the sample data over saved data.
   const [loaded] = useState(() => {
     const read = readState(device, initialState, new Date());
@@ -134,6 +150,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<State & Actions>(
     () => ({
       ...state,
+      appearance,
+      setAppearance: (a) => {
+        setAppearanceState(a);
+        try {
+          globalThis.localStorage?.setItem(APPEARANCE_KEY, a);
+        } catch {
+          // Not saved; the choice still applies until the app closes.
+        }
+      },
       storage,
       retrySave: () => save(current.current.state),
       // Only notices about something already handled can be dismissed; ongoing problems stay visible.
@@ -159,7 +184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, status: 'synced' } : p)) })),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest values from `current`
-    [state, storage],
+    [state, storage, appearance],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

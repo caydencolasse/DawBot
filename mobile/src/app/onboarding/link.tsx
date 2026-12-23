@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, NavHeader, Row, Screen, T, Title } from '../../components/ui';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 const STEPS = ['Open DAWbot in your DAW', 'Go to Settings, then Link phone', 'Enter this code'];
 
 // TODO(sync): request a real pairing code from the DAWbot API and poll until the plugin confirms.
 export default function LinkStudio() {
+  useScheme();
   const [secondsLeft, setSecondsLeft] = useState(582);
   const [emailed, setEmailed] = useState(false);
 
@@ -26,8 +28,8 @@ export default function LinkStudio() {
       scroll
       footer={
         <>
-          <Button label="Start learning" onPress={() => router.replace('/learn' as never)} />
-          <Button label="Skip for now" variant="ghost" onPress={() => router.replace('/learn' as never)} />
+          <Button label="Start learning" onPress={() => router.replace('/home' as never)} />
+          <Button label="Skip for now" variant="ghost" onPress={() => router.replace('/home' as never)} />
         </>
       }
     >

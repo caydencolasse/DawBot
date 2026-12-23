@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { NavHeader, Row, Screen, T } from '../components/ui';
 import { useStore } from '../store';
 import { colors, fonts } from '../theme';
+import { useScheme } from '../scheme';
 
 // TODO(api): replace with the weekly league from the DAWbot backend.
 const PLAYERS = [
@@ -23,6 +24,7 @@ const initials = (n: string) =>
   n.replace(/[._]/g, ' ').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
 export default function League() {
+  useScheme();
   const { xp } = useStore();
   const rows = PLAYERS.map((p) => (p.name === 'You' ? { ...p, xp } : p)).sort((a, b) => b.xp - a.xp);
   return (

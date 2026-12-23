@@ -7,10 +7,12 @@ import { Banner, Button, LessonHeader, Screen, T } from '../../components/ui';
 import { ORDER_QUESTION } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // Reorder with the up/down buttons (works with screen readers too).
 // A drag handle with react-native-gesture-handler can be layered on later.
 export default function OrderQuestion() {
+  useScheme();
   const { streak } = useStore();
   const q = ORDER_QUESTION;
   const [order, setOrder] = useState<number[]>(q.start);

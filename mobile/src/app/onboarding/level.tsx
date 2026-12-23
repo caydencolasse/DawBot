@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { Button, Radio, Screen, SelectCard, StepHeader, T, Title } from '../../components/ui';
 import { useStore, type Level } from '../../store';
+import { useScheme } from '../../scheme';
 
 const LEVELS: { id: Level; title: string; body: string }[] = [
   { id: 'new', title: 'Brand new', body: 'I have never opened a DAW' },
@@ -10,6 +11,7 @@ const LEVELS: { id: Level; title: string; body: string }[] = [
 ];
 
 export default function PickLevel() {
+  useScheme();
   const { level, setLevel } = useStore();
   return (
     <Screen scroll footer={<Button label="Continue" href="/onboarding/goals" />}>

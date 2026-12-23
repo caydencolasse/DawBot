@@ -2,6 +2,7 @@ import { BookOpen, Bookmark, Ellipsis, Laptop } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import { Button, Card, IconButton, NavHeader, Pill, Row, Screen, T } from '../../components/ui';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // An answer saved in the plugin (see the plugin's "Save to a project"), readable on the phone.
 const STEPS = [
@@ -11,6 +12,7 @@ const STEPS = [
 ];
 
 export default function SavedAnswer() {
+  useScheme();
   return (
     <Screen
       scroll

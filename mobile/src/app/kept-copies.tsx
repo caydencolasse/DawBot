@@ -5,6 +5,7 @@ import { Banner, Button, Card, NavHeader, Screen, T } from '../components/ui';
 import { describeKeptKey, KEPT_PREFIX, KEPT_PREVIEW_LIMIT, listKeptCopyKeys, readKeptCopy } from '../data/persist';
 import { deviceStorage } from '../store';
 import { colors, radius } from '../theme';
+import { useScheme } from '../scheme';
 
 const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, monospace' });
 
@@ -17,6 +18,7 @@ function label(key: string) {
 
 // Read-only: lists kept copies and shows one on request. Never restores, changes, deletes, copies or sends them.
 export default function KeptCopies() {
+  useScheme();
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `refresh` re-reads the list on request

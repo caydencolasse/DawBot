@@ -7,8 +7,10 @@ import { Button, LessonHeader, Piano, Row, Screen, T } from '../../components/ui
 import { CHORD_QUESTION } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
+import { useScheme } from '../../scheme';
 
 export default function ChordQuestion() {
+  useScheme();
   const { streak } = useStore();
   const [picked, setPicked] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);

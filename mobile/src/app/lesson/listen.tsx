@@ -7,6 +7,7 @@ import { Button, Chip, LessonHeader, Row, Screen, T, Waveform } from '../../comp
 import { LISTEN_QUESTION } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 function LoopCard({ letter, selected, onPress, pump, seed }: { letter: 'A' | 'B'; selected: boolean; onPress: () => void; pump?: boolean; seed: number }) {
   return (
@@ -27,12 +28,13 @@ function LoopCard({ letter, selected, onPress, pump, seed }: { letter: 'A' | 'B'
         </Row>
         <T v="muted">0:08 · 124 BPM</T>
       </Row>
-      <Waveform bars={36} seed={seed} height={44} barWidth={4} color={selected ? colors.coral : '#6E6E76'} pump={pump} />
+      <Waveform bars={36} seed={seed} height={44} barWidth={4} color={selected ? colors.coral : colors.text3} pump={pump} />
     </Pressable>
   );
 }
 
 export default function ListenQuestion() {
+  useScheme();
   const { streak } = useStore();
   const [picked, setPicked] = useState<'A' | 'B' | null>(null);
   const [checked, setChecked] = useState(false);

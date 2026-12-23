@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Button, Chip, Screen, SelectCard, StepHeader, T, Title } from '../../components/ui';
 import { useStore, type Topic } from '../../store';
 import { colors } from '../../theme';
+import { useScheme } from '../../scheme';
 
 const TOPICS: { id: Topic; label: string; icon: LucideIcon }[] = [
   { id: 'beats', label: 'Beats & drums', icon: Drum },
@@ -23,6 +24,7 @@ const GOALS = [
 ];
 
 export default function PickGoals() {
+  useScheme();
   const { topics, toggleTopic, dailyMinutes, setDailyMinutes } = useStore();
   return (
     <Screen scroll footer={<Button label="Continue" href="/onboarding/account" disabled={topics.length === 0} />}>

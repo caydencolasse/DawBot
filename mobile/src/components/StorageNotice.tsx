@@ -79,7 +79,7 @@ function PendingOverlay() {
       aria-live="polite"
       accessibilityRole="progressbar"
       accessibilityLabel={PENDING_MESSAGE}
-      style={[StyleSheet.absoluteFill, { zIndex: 1000, backgroundColor: 'rgba(22,22,24,0.72)', alignItems: 'center', justifyContent: 'center', gap: 12 }]}
+      style={[StyleSheet.absoluteFill, { zIndex: 1000, backgroundColor: colors.dim, alignItems: 'center', justifyContent: 'center', gap: 12 }]}
     >
       <ActivityIndicator color={colors.text} />
       <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.text }}>{PENDING_MESSAGE}</Text>

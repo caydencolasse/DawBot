@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Button, Card, IconButton, NavHeader, Pill, Row, Screen, SectionHeader, T, Toggle, Waveform } from '../../components/ui';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // [start in 16ths, length in 16ths, pitch row 0..10]
 const NOTES: [number, number, number][] = [
@@ -17,12 +18,12 @@ const QUANTIZE = ['Off', '1/8', '1/16', '1/32'];
 
 function PianoRoll() {
   return (
-    <View accessibilityLabel="Piano roll of the hummed melody, 14 notes" style={{ height: ROWS * ROW_H, borderRadius: 12, backgroundColor: '#121214', overflow: 'hidden' }}>
+    <View accessibilityLabel="Piano roll of the hummed melody, 14 notes" style={{ height: ROWS * ROW_H, borderRadius: 12, backgroundColor: colors.sheet, overflow: 'hidden' }}>
       {Array.from({ length: ROWS }, (_, r) => (
-        <View key={r} style={{ position: 'absolute', left: 0, right: 0, top: r * ROW_H, height: ROW_H, backgroundColor: [1, 3, 6, 8, 10].includes(r) ? '#17171A' : '#121214' }} />
+        <View key={r} style={{ position: 'absolute', left: 0, right: 0, top: r * ROW_H, height: ROW_H, backgroundColor: [1, 3, 6, 8, 10].includes(r) ? colors.card : colors.sheet }} />
       ))}
       {[1, 2, 3].map((b) => (
-        <View key={b} style={{ position: 'absolute', top: 0, bottom: 0, left: `${b * 25}%`, width: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        <View key={b} style={{ position: 'absolute', top: 0, bottom: 0, left: `${b * 25}%`, width: 1, backgroundColor: colors.line }} />
       ))}
       {NOTES.map(([start, len, pitch], i) => (
         <View key={i} style={{ position: 'absolute', left: `${(start / 16) * 100}%`, width: `${(len / 16) * 100 - 0.6}%`, top: (10 - pitch) * ROW_H + 2, height: ROW_H - 4, borderRadius: 3, backgroundColor: colors.coral }} />
@@ -33,6 +34,7 @@ function PianoRoll() {
 }
 
 export default function HumResult() {
+  useScheme();
   const { addIdea } = useStore();
   const [quantize, setQuantize] = useState('1/16');
   const [snap, setSnap] = useState(true);

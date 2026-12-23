@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { Button, DawIcon, NavHeader, Row, Screen, SelectCard, T } from '../../components/ui';
 import { SONG_SECTIONS, useStore } from '../../store';
 import { colors, fonts, radius } from '../../theme';
+import { useScheme } from '../../scheme';
 
 const TEMPLATES = [
   { id: 'blank', title: 'Blank', body: 'Start from nothing', sections: ['Idea'] },
@@ -23,13 +24,14 @@ function Field({ label, value, onChangeText, id }: { label: string; value: strin
         value={value}
         onChangeText={onChangeText}
         placeholderTextColor={colors.text3}
-        style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.card, color: colors.text, paddingHorizontal: 14, fontFamily: fonts.regular, fontSize: 15 }}
+        style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, color: colors.text, paddingHorizontal: 14, fontFamily: fonts.regular, fontSize: 15 }}
       />
     </View>
   );
 }
 
 export default function NewProject() {
+  useScheme();
   const { addProject } = useStore();
   const [name, setName] = useState('Night Drive 2');
   const [bpm, setBpm] = useState('92');
@@ -56,7 +58,7 @@ export default function NewProject() {
         <Field id="name" label="Project name" value={name} onChangeText={setName} />
         <View style={{ gap: 8 }}>
           <T v="small" style={{ fontSize: 13 }}>DAW</T>
-          <Pressable accessibilityRole="button" accessibilityLabel="DAW, Ableton Live 12" style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="DAW, Ableton Live 12" style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Row gap={10}>
               <DawIcon id="ableton" size={24} />
               <Text style={{ fontFamily: fonts.regular, fontSize: 15, color: colors.text }}>Ableton Live 12</Text>

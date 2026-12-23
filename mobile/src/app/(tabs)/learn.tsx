@@ -1,95 +1,68 @@
 import { router } from 'expo-router';
-import { Book, Check, Flame, Lock, Play, Trophy, Zap } from 'lucide-react-native';
-import { Pressable, Text, View } from 'react-native';
-import { Card, DawPill, IconButton, ProgressBar, Row, Screen, T } from '../../components/ui';
+import { Check, Flame, Lock, Play, Trophy, Zap } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import { ListRow, PageTitle, ProgressBar, Row, Screen, SectionLabel, T } from '../../components/ui';
 import { PATH, UNIT, type PathNode } from '../../data/lessons';
 import { useStore } from '../../store';
-import { colors, fonts } from '../../theme';
+import { colors } from '../../theme';
+import { useScheme } from '../../scheme';
 
-function Node({ node }: { node: PathNode }) {
-  const big = node.state === 'current';
-  const size = big ? 84 : 64;
-  const circle = {
-    done: { bg: colors.raised, border: colors.coral, fg: colors.coral },
-    current: { bg: colors.coral, border: colors.coral, fg: colors.onCoral },
-    locked: { bg: colors.card, border: colors.card, fg: colors.text3 },
-    review: { bg: colors.card, border: '#4A4A52', fg: colors.text3 },
-  }[node.state];
-  const Icon = { done: Check, current: Play, locked: Lock, review: Trophy }[node.state];
+const ICON = { done: Check, current: Play, locked: Lock, review: Trophy } as const;
+const STATE = { done: 'Done', current: 'Up next', locked: 'Locked', review: 'Review' } as const;
+
+function Lesson({ node, n }: { node: PathNode; n: number }) {
+  const open = node.state !== 'locked';
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${node.title}, ${node.state === 'done' ? 'completed' : node.state === 'current' ? 'start lesson' : node.state}`}
-      onPress={() => node.state !== 'locked' && router.push('/lesson/start' as never)}
-      style={{ alignItems: 'center', gap: 8, transform: [{ translateX: node.offset }] }}
-    >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: circle.bg,
-          borderWidth: node.state === 'done' ? 3 : node.state === 'review' ? 1 : 0,
-          borderStyle: node.state === 'review' ? 'dashed' : 'solid',
-          borderColor: circle.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-          ...(big ? { boxShadow: '0 0 0 8px rgba(244,97,63,0.2)' } : null),
-        }}
-      >
-        <Icon size={big ? 32 : 24} color={circle.fg} fill={node.state === 'current' ? circle.fg : 'none'} strokeWidth={node.state === 'done' ? 2.5 : 1.75} />
-      </View>
-      <Text style={{ fontFamily: big ? fonts.semibold : fonts.regular, fontSize: big ? 14 : 13, color: node.state === 'done' ? colors.text2 : big ? colors.text : colors.text3 }}>
-        {node.title}
-      </Text>
-    </Pressable>
+    <ListRow
+      icon={ICON[node.state]}
+      tone={node.state === 'current' ? 'coral' : node.state === 'done' ? 'dark' : 'neutral'}
+      dim={!open}
+      title={node.title}
+      sub={`${node.state === 'review' ? 'Unit review' : `Lesson ${n}`} · ${STATE[node.state]}`}
+      onPress={open ? () => router.push('/lesson/start' as never) : undefined}
+    />
   );
 }
 
 export default function Learn() {
+  useScheme();
   const { streak, xp, minutesToday, dailyMinutes } = useStore();
+  let lesson = 0;
   return (
-    <Screen scroll>
-      <Row style={{ paddingHorizontal: 20, paddingTop: 8, justifyContent: 'space-between' }}>
-        <DawPill />
-        <Row gap={16}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${streak} day streak`} onPress={() => router.push('/streak' as never)}>
+    <Screen scroll tabs>
+      <PageTitle title="Learn" sub="Learn to make music with bite-sized interactive lessons." />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Daily goal ${Math.min(minutesToday, dailyMinutes)} of ${dailyMinutes} minutes, ${streak} day streak`}
+        onPress={() => router.push('/streak' as never)}
+        style={({ pressed }) => ({ marginHorizontal: 20, marginTop: 24, padding: 16, borderRadius: 18, backgroundColor: colors.card, gap: 12, opacity: pressed ? 0.7 : 1 })}
+      >
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T v="bodyStrong" style={{ fontSize: 16 }}>Daily goal</T>
+          <Row gap={14}>
             <Row gap={4}>
-              <Flame size={20} color={colors.coral} fill={colors.coral} />
+              <Flame size={18} color={colors.coral} fill={colors.coral} />
               <T v="bodyStrong">{streak}</T>
             </Row>
-          </Pressable>
-          <Row gap={4} style={{}}>
-            <Zap size={18} color={colors.text2} strokeWidth={1.75} />
-            <T v="bodyStrong" style={{ color: colors.text2 }}>{xp}</T>
+            <Row gap={4}>
+              <Zap size={16} color={colors.text2} strokeWidth={2} />
+              <T v="bodyStrong" style={{ color: colors.text2 }}>{xp}</T>
+            </Row>
           </Row>
         </Row>
-      </Row>
-
-      <Card style={{ marginHorizontal: 20, marginTop: 16, paddingHorizontal: 16, paddingVertical: 14, gap: 10 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="bodyStrong" style={{ fontSize: 14 }}>Daily goal</T>
-          <T v="small" style={{ fontVariant: ['tabular-nums'] }}>
-            {Math.min(minutesToday, dailyMinutes)} of {dailyMinutes} min
-          </T>
-        </Row>
         <ProgressBar value={minutesToday / dailyMinutes} />
-      </Card>
+        <T v="small" style={{ fontVariant: ['tabular-nums'] }}>
+          {Math.min(minutesToday, dailyMinutes)} of {dailyMinutes} minutes today
+        </T>
+      </Pressable>
 
-      <View style={{ marginHorizontal: 20, marginTop: 12, padding: 16, borderRadius: 16, backgroundColor: colors.coral, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.onCoral }}>Unit {UNIT.number}</Text>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 19, color: colors.onCoral, marginTop: 2 }}>{UNIT.title}</Text>
-        </View>
-        <View style={{ backgroundColor: 'rgba(20,20,22,0.12)', borderRadius: 12 }}>
-          <IconButton icon={Book} label="Unit guidebook" />
-        </View>
-      </View>
-
-      <View style={{ paddingTop: 24, alignItems: 'center', gap: 18 }}>
-        {PATH.map((n) => (
-          <Node key={n.id} node={n} />
-        ))}
+      <SectionLabel title={`Unit ${UNIT.number} · ${UNIT.title}`} />
+      <View style={{ gap: 10 }}>
+        {PATH.map((node) => {
+          if (node.state !== 'review') lesson += 1;
+          return <Lesson key={node.id} node={node} n={lesson} />;
+        })}
       </View>
     </Screen>
   );

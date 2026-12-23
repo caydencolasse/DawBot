@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Banner, Button, Chip, NavHeader, Row, Screen } from '../../components/ui';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 const START: Record<string, number[]> = {
   Kick: [0, 4, 8, 10, 12],
@@ -16,6 +17,7 @@ const START: Record<string, number[]> = {
 };
 
 export default function BeatSketch() {
+  useScheme();
   const { addIdea } = useStore();
   const [grid, setGrid] = useState(() => Object.fromEntries(Object.entries(START).map(([k, v]) => [k, new Set(v)])) as Record<string, Set<number>>);
   const [pattern, setPattern] = useState<'A' | 'B'>('A');
@@ -75,7 +77,7 @@ export default function BeatSketch() {
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={`${row}, step ${i + 1}`}
                   onPress={() => toggle(row, i)}
-                  style={{ flex: 1, height: 34, borderRadius: 5, marginLeft: i > 0 && i % 4 === 0 ? 4 : 0, backgroundColor: on ? colors.coral : Math.floor(i / 4) % 2 === 0 ? colors.raised : '#26262B' }}
+                  style={{ flex: 1, height: 34, borderRadius: 5, marginLeft: i > 0 && i % 4 === 0 ? 4 : 0, backgroundColor: on ? colors.coral : Math.floor(i / 4) % 2 === 0 ? colors.raised : colors.card }}
                 />
               );
             })}

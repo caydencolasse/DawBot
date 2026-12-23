@@ -4,8 +4,9 @@ import { useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { images } from '../../assets';
 import { Banner, Card, Chip, DawPill, Row, T } from '../../components/ui';
-import { colors, fonts } from '../../theme';
+import { TAB_BAR_SPACE, colors, fonts } from '../../theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useScheme } from '../../scheme';
 
 type Message =
   | { role: 'user'; text: string }
@@ -26,6 +27,7 @@ const SUGGESTIONS = ['Make it happier', "What's a relative major?"];
 // The phone answers theory, sound and technique questions. Hands-on DAW help lives in the plugin.
 // TODO(api): send messages to the DAWbot proxy (server/coach.mjs) with mode "mobile".
 export default function Ask() {
+  useScheme();
   const [messages, setMessages] = useState<Message[]>(START);
   const [draft, setDraft] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
@@ -41,8 +43,8 @@ export default function Ask() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Row style={{ paddingHorizontal: 20, paddingTop: 8, justifyContent: 'space-between' }}>
-          <T v="display">Ask</T>
+        <Row style={{ paddingHorizontal: 20, paddingTop: 28, justifyContent: 'space-between' }}>
+          <T v="large" accessibilityRole="header">DAWbot</T>
           <DawPill />
         </Row>
         <Banner icon={Laptop} tone="neutral" body="For hands-on help inside your DAW, ask the plugin" style={{ marginHorizontal: 20, marginTop: 12, paddingVertical: 10 }} />
@@ -86,8 +88,8 @@ export default function Ask() {
             ))}
           </Row>
         </ScrollView>
-        <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
-          <View style={{ height: 52, paddingLeft: 16, paddingRight: 6, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: TAB_BAR_SPACE - 16 }}>
+          <View style={{ height: 52, paddingLeft: 16, paddingRight: 6, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.lineStrong, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <TextInput
               accessibilityLabel="Ask DAWbot"
               placeholder="Ask about theory, sounds or your DAW"
