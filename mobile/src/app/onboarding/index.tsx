@@ -1,8 +1,10 @@
 import { Image, View } from 'react-native';
 import { images } from '../../assets';
 import { Brand, Button, Row, Screen, T } from '../../components/ui';
+import { useScheme } from '../../scheme';
 
 export default function Welcome() {
+  useScheme();
   return (
     <Screen
       footer={

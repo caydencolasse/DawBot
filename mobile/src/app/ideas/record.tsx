@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card, NavHeader, Row, Screen, T, Toggle, Waveform } from '../../components/ui';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // TODO(audio): record with expo-audio, stream to the hum-to-MIDI endpoint
 // (e.g. Spotify's Basic Pitch on the server) and show live key/tempo estimates.
 export default function Record() {
+  useScheme();
   const [seconds, setSeconds] = useState(0);
   const [click, setClick] = useState(true);
 

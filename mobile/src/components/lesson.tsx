@@ -15,7 +15,7 @@ export function OptionButton({ label, selected, onPress, state }: { label: strin
       onPress={onPress}
       style={({ pressed }) => ({ height: 56, paddingHorizontal: 16, borderRadius: 14, borderWidth: 2, borderColor: border, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.85 : 1 })}
     >
-      <Text style={{ fontFamily: selected ? fonts.semibold : fonts.medium, fontSize: 16, color: selected ? colors.text : '#D4D4D8' }}>{label}</Text>
+      <Text style={{ fontFamily: selected ? fonts.semibold : fonts.medium, fontSize: 16, color: selected ? colors.text : colors.chipText }}>{label}</Text>
       {selected ? <Check size={20} color={state === 'wrong' ? colors.red : state === 'correct' ? colors.green : colors.coral} strokeWidth={2.25} /> : null}
     </Pressable>
   );
@@ -37,8 +37,8 @@ export function ResultSheet({
 }) {
   const insets = useSafeAreaInsets();
   const tone = correct
-    ? { bg: colors.greenBg, fg: colors.green, text: '#D3F0E0', btn: 'primary' as const }
-    : { bg: colors.redBg, fg: colors.red, text: '#F0D3D4', btn: 'danger' as const };
+    ? { bg: colors.greenBg, fg: colors.green, text: colors.greenMuted, btn: 'primary' as const }
+    : { bg: colors.redBg, fg: colors.red, text: colors.redMuted, btn: 'danger' as const };
   const Icon = correct ? Check : X;
   return (
     <>
@@ -48,7 +48,7 @@ export function ResultSheet({
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: tone.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 24, paddingBottom: Math.max(insets.bottom, 16) + 16, gap: 12 }}
       >
         <Row gap={10}>
-          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
             <Icon size={18} color={tone.fg} strokeWidth={2.25} />
           </View>
           <T v="section" style={{ color: tone.fg, fontSize: 20 }}>{title}</T>

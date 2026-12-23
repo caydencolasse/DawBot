@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Card, NavHeader, Row, Screen, SectionHeader, T } from '../components/ui';
 import { useStore } from '../store';
 import { colors, fonts } from '../theme';
+import { useScheme } from '../scheme';
 
 const WEEK = [
   { d: 'M', done: true }, { d: 'T', done: true }, { d: 'W', done: true }, { d: 'T', done: true },
@@ -20,6 +21,7 @@ const BADGES: { name: string; icon: LucideIcon; done: boolean; progress?: string
 ];
 
 export default function Streak() {
+  useScheme();
   const { streak } = useStore();
   return (
     <Screen scroll>
@@ -35,7 +37,7 @@ export default function Streak() {
         {WEEK.map((w, i) => (
           <View key={i} style={{ alignItems: 'center', gap: 6 }}>
             <T v="muted">{w.d}</T>
-            <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: w.done ? colors.coral : 'transparent', borderWidth: w.done ? 0 : 2, borderStyle: 'dashed', borderColor: '#4A4A52' }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: w.done ? colors.coral : 'transparent', borderWidth: w.done ? 0 : 2, borderStyle: 'dashed', borderColor: colors.off }}>
               {w.done ? <Check size={16} color={colors.onCoral} strokeWidth={2.5} /> : null}
             </View>
           </View>

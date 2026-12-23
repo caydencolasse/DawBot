@@ -2,9 +2,11 @@ import { Flame, Laptop, Mail, Mic } from 'lucide-react-native';
 import { View } from 'react-native';
 import { Button, Card, Row, Screen, StepHeader, T, Title } from '../../components/ui';
 import { colors } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // TODO(auth): wire these to Sign in with Apple, Google and email magic links.
 export default function CreateAccount() {
+  useScheme();
   return (
     <Screen
       scroll

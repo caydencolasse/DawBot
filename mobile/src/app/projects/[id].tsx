@@ -5,10 +5,12 @@ import { IDEA_ICONS, IDEA_ROUTES } from '../../components/ideas';
 import { Banner, Button, IconButton, IconTile, NavHeader, Pill, Row, Screen, SectionHeader, T } from '../../components/ui';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 const WIDE = ['Verse', 'Hook', 'Verse 2', 'Drop'];
 
 export default function ProjectDetail() {
+  useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { projects, ideas } = useStore();
   const project = projects.find((p) => p.id === id) ?? projects[0];
@@ -33,7 +35,7 @@ export default function ProjectDetail() {
       <Row gap={4} style={{ paddingHorizontal: 20, paddingTop: 12, alignItems: 'flex-start' }}>
         {project.sections.map((s) => (
           <View key={s.name} style={{ flex: WIDE.includes(s.name) ? 2 : 1, gap: 6 }}>
-            <View style={{ height: 40, borderRadius: 8, backgroundColor: s.sketched ? colors.coral : 'transparent', borderWidth: s.sketched ? 0 : 1, borderStyle: 'dashed', borderColor: '#4A4A52' }} />
+            <View style={{ height: 40, borderRadius: 8, backgroundColor: s.sketched ? colors.coral : 'transparent', borderWidth: s.sketched ? 0 : 1, borderStyle: 'dashed', borderColor: colors.off }} />
             <Text numberOfLines={1} style={{ fontFamily: fonts.regular, fontSize: 11, color: s.sketched ? colors.text : colors.text3 }}>{s.name}</Text>
           </View>
         ))}

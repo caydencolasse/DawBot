@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Button, Card, NavHeader, Screen, T, Toggle } from '../components/ui';
 import { useStore } from '../store';
 import { colors } from '../theme';
+import { useScheme } from '../scheme';
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -40,6 +41,7 @@ function SwitchRow({ icon: Icon, title, sub, value, onChange, last }: { icon: Lu
 }
 
 export default function Settings() {
+  useScheme();
   const { dailyMinutes } = useStore();
   const [reminder, setReminder] = useState(true);
   const [sounds, setSounds] = useState(true);

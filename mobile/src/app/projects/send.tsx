@@ -6,10 +6,12 @@ import { Button, Card, NavHeader, Row, Screen, T, Toggle } from '../../component
 import { CURRENT_LESSON } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // Handoff to the DAWbot plugin. Used for projects (?id=) and lessons (?lesson=).
 // TODO(sync): POST to the DAWbot API so the plugin picks this up on next launch.
 export default function SendToStudio() {
+  useScheme();
   const { id, lesson } = useLocalSearchParams<{ id?: string; lesson?: string }>();
   const { projects, ideas, sendToStudio } = useStore();
   const project = projects.find((p) => p.id === id);

@@ -4,8 +4,10 @@ import { DAWS } from '../../assets';
 import { Button, CheckMark, Screen, SelectCard, StepHeader, T, Title } from '../../components/ui';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
+import { useScheme } from '../../scheme';
 
 export default function PickDaw() {
+  useScheme();
   const { daw, setDaw } = useStore();
   return (
     <Screen scroll footer={<Button label="Continue" href="/onboarding/level" />}>

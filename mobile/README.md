@@ -32,23 +32,25 @@ npm run test:persist    # saving and restoring, with synthetic broken, newer-ver
 | Welcome | `/onboarding` | `src/app/onboarding/index.tsx` |
 | Pick your DAW · level · goals | `/onboarding/daw`, `/level`, `/goals` | `src/app/onboarding/*.tsx` |
 | Create account · link your studio | `/onboarding/account`, `/link` | `src/app/onboarding/*.tsx` |
-| Learn path (tab) | `/learn` | `src/app/(tabs)/learn.tsx` |
+| Home (tab) | `/home` | `src/app/(tabs)/home.tsx`: studio status, continue learning, capture, recent ideas, projects |
+| Learn (tab) | `/learn` | `src/app/(tabs)/learn.tsx`: daily goal and the unit's lessons as a list |
 | Lesson start sheet | `/lesson/start` | transparent modal |
 | Lessons: build the chord · ear training · put steps in order | `/lesson/chord`, `/listen`, `/order` | with right / wrong result trays |
 | Lesson complete | `/lesson/complete` | awards XP, offers "Send to studio" |
 | Streak & achievements · weekly league | `/streak`, `/league` | |
-| Ideas (tab) | `/ideas` | `src/app/(tabs)/ideas.tsx` |
+| All ideas (from Home) | `/ideas` | `src/app/ideas/index.tsx` |
 | Record a hum · hum to MIDI · chord sketch · beat sketch | `/ideas/record`, `/hum`, `/chords`, `/beat` | |
-| Projects (tab) · project detail · new project | `/projects`, `/projects/[id]`, `/projects/new` | |
+| All projects (from Home) · project detail · new project | `/projects`, `/projects/[id]`, `/projects/new` | |
 | Send to studio · saved answer from the plugin | `/projects/send`, `/projects/saved` | |
-| Ask (tab) | `/ask` | theory and sound questions; DAW-specific help lives in the plugin |
-| Profile (tab) · settings | `/profile`, `/settings` | |
+| DAWbot chat (tab) | `/ask` | theory and sound questions; DAW-specific help lives in the plugin |
+| Profile (tab) · settings | `/profile`, `/settings` | Profile → Appearance switches Automatic, Light or Dark |
 
 ## Project layout
 
 ```
 src/app/            routes (Expo Router); _layout.tsx loads fonts and the store
-src/components/     ui.tsx (buttons, cards, chips, headers, piano, waveform), lesson.tsx, ideas.tsx
+src/components/     ui.tsx (page titles, section labels, list rows, buttons, chips, piano, waveform), TabBar.tsx (floating tab bar), lesson.tsx, ideas.tsx
+src/theme.ts        light and dark colour tokens; src/scheme.tsx picks one from Profile → Appearance or the phone setting
 src/data/           lesson content
 src/store.tsx       app state (DAW, goals, streak, XP, ideas, projects), saved on the device
 src/data/persist.ts save format, validation and recovery rules for the stored state

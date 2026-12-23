@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Banner, Button, Chip, NavHeader, Row, Screen, SectionHeader } from '../../components/ui';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
+import { useScheme } from '../../scheme';
 
 // Diatonic chords of F minor.
 const PADS = [
@@ -13,6 +14,7 @@ const PADS = [
 ];
 
 export default function ChordSketch() {
+  useScheme();
   const { addIdea } = useStore();
   const [slots, setSlots] = useState(['i', 'VI', 'III', 'VII']);
   const [active, setActive] = useState(0);
@@ -62,7 +64,7 @@ export default function ChordSketch() {
           );
         })}
         {slots.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Remove last chord" onPress={() => remove(slots.length - 1)} style={{ width: '23.3%', height: 76, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: '#4A4A52' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove last chord" onPress={() => remove(slots.length - 1)} style={{ width: '23.3%', height: 76, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.off }}>
             <X size={20} color={colors.text3} />
           </Pressable>
         ) : null}
@@ -76,7 +78,7 @@ export default function ChordSketch() {
             <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.text3 }}>{p.roman}</Text>
           </Pressable>
         ))}
-        <Pressable accessibilityRole="button" accessibilityLabel="Suggest the next chord" onPress={suggest} style={{ width: '23.3%', height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: '#4A4A52' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Suggest the next chord" onPress={suggest} style={{ width: '23.3%', height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.off }}>
           <Sparkles size={18} color={colors.coralText} strokeWidth={1.75} />
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.coralText }}>Suggest</Text>
         </Pressable>
