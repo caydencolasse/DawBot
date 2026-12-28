@@ -1,77 +1,76 @@
-import { Check, ChevronRight, Clock, Flame, Headphones, Laptop, Piano, Shield, Star, Trophy, type LucideIcon } from 'lucide-react-native';
-import { Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { BookOpen, Check, Flame, FolderPlus, Lightbulb, Star, Zap, type LucideIcon } from 'lucide-react-native';
+import { Text, View } from 'react-native';
 import { Card, NavHeader, Row, Screen, SectionHeader, T } from '../components/ui';
+import { localDay } from '../data/persist';
+import { useScheme } from '../scheme';
 import { useStore } from '../store';
 import { colors, fonts } from '../theme';
-import { useScheme } from '../scheme';
 
-const WEEK = [
-  { d: 'M', done: true }, { d: 'T', done: true }, { d: 'W', done: true }, { d: 'T', done: true },
-  { d: 'F', done: true }, { d: 'S', done: true }, { d: 'S', done: false },
-];
-
-const BADGES: { name: string; icon: LucideIcon; done: boolean; progress?: string }[] = [
-  { name: 'First beat', icon: Flame, done: true },
-  { name: 'Chord builder', icon: Piano, done: true },
-  { name: '7-day streak', icon: Star, done: true },
-  { name: 'Ear trained', icon: Headphones, done: false, progress: '6 / 10' },
-  { name: 'Finisher', icon: Laptop, done: false, progress: '1 / 3' },
-  { name: 'Night owl', icon: Clock, done: false, progress: '2 / 5' },
-];
+const WEEKDAY = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function Streak() {
   useScheme();
-  const { streak } = useStore();
+  const { streak, bestStreak, lastActiveDay, completed, ideas, projects, xp } = useStore();
+
+  // The last seven days, today last. A day is filled when it falls inside the current streak.
+  const today = new Date();
+  const streakDays = new Set<string>();
+  if (lastActiveDay && streak > 0) {
+    const [y, m, d] = lastActiveDay.split('-').map(Number);
+    for (let i = 0; i < streak && i < 7; i++) streakDays.add(localDay(new Date(y, m - 1, d - i)));
+  }
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i));
+    return { label: WEEKDAY[day.getDay()], done: streakDays.has(localDay(day)), today: i === 6 };
+  });
+
+  const badges: { name: string; icon: LucideIcon; have: number; need: number }[] = [
+    { name: 'First lesson', icon: BookOpen, have: completed.length, need: 1 },
+    { name: '3-day streak', icon: Flame, have: bestStreak, need: 3 },
+    { name: '7-day streak', icon: Star, have: bestStreak, need: 7 },
+    { name: 'First idea', icon: Lightbulb, have: ideas.length, need: 1 },
+    { name: 'First project', icon: FolderPlus, have: projects.length, need: 1 },
+    { name: '100 XP', icon: Zap, have: xp, need: 100 },
+  ];
+  const earned = badges.filter((b) => b.have >= b.need).length;
+
   return (
     <Screen scroll>
       <NavHeader title="Streak" />
       <Row gap={16} style={{ paddingHorizontal: 20 }}>
-        <Flame size={56} color={colors.coral} fill={colors.coral} />
-        <View>
+        <Flame size={56} color={colors.coral} fill={streak > 0 ? colors.coral : 'transparent'} />
+        <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: fonts.semibold, fontSize: 40, lineHeight: 44, color: colors.text, fontVariant: ['tabular-nums'] }}>{streak}</Text>
-          <T v="sub">day streak · your best is 21</T>
+          <T v="sub">{'day streak'}{bestStreak > streak ? ` · your best is ${bestStreak}` : ''}</T>
         </View>
       </Row>
       <Card style={{ marginHorizontal: 20, marginTop: 20, padding: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
-        {WEEK.map((w, i) => (
-          <View key={i} style={{ alignItems: 'center', gap: 6 }}>
-            <T v="muted">{w.d}</T>
+        {week.map((w, i) => (
+          <View key={i} accessibilityLabel={`${w.today ? 'Today' : w.label}: ${w.done ? 'practised' : 'not practised'}`} style={{ alignItems: 'center', gap: 6 }}>
+            <T v="muted" style={w.today ? { color: colors.text, fontFamily: fonts.semibold } : undefined}>{w.label}</T>
             <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: w.done ? colors.coral : 'transparent', borderWidth: w.done ? 0 : 2, borderStyle: 'dashed', borderColor: colors.off }}>
               {w.done ? <Check size={16} color={colors.onCoral} strokeWidth={2.5} /> : null}
             </View>
           </View>
         ))}
       </Card>
-      <Card style={{ marginHorizontal: 20, marginTop: 12, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Shield size={20} color={colors.coralText} strokeWidth={1.75} />
-        <T style={{ flex: 1, fontSize: 14 }}>1 streak freeze ready</T>
-        <T v="muted">Covers a missed day</T>
-      </Card>
+      <T v="muted" style={{ paddingHorizontal: 24, paddingTop: 10 }}>Finish a lesson each day to keep your streak going.</T>
 
-      <SectionHeader title="Achievements" right="3 of 24" style={{ paddingHorizontal: 20, paddingTop: 28 }} />
+      <SectionHeader title="Achievements" right={`${earned} of ${badges.length}`} style={{ paddingHorizontal: 20, paddingTop: 28 }} />
       <View style={{ paddingHorizontal: 20, paddingTop: 16, flexDirection: 'row', flexWrap: 'wrap', rowGap: 20 }}>
-        {BADGES.map((b) => (
-          <View key={b.name} style={{ width: '33.33%', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: b.done ? colors.coral : colors.raised, backgroundColor: b.done ? colors.coralBg : colors.card }}>
-              <b.icon size={26} color={b.done ? colors.coral : colors.text3} strokeWidth={1.75} />
+        {badges.map((b) => {
+          const done = b.have >= b.need;
+          return (
+            <View key={b.name} style={{ width: '33.33%', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: done ? colors.coral : colors.raised, backgroundColor: done ? colors.coralBg : colors.card }}>
+                <b.icon size={26} color={done ? colors.coral : colors.text3} strokeWidth={1.75} />
+              </View>
+              <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.text, textAlign: 'center' }}>{b.name}</Text>
+              <T v="muted">{done ? 'Earned' : `${Math.min(b.have, b.need)} / ${b.need}`}</T>
             </View>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.text, textAlign: 'center' }}>{b.name}</Text>
-            <T v="muted">{b.done ? 'Earned' : b.progress}</T>
-          </View>
-        ))}
+          );
+        })}
       </View>
-
-      <Pressable accessibilityRole="button" onPress={() => router.push('/league' as never)} style={{ marginHorizontal: 20, marginTop: 28 }}>
-        <Card style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Trophy size={22} color={colors.coralText} strokeWidth={1.75} />
-          <View style={{ flex: 1 }}>
-            <T v="bodyStrong">Bronze league</T>
-            <T v="muted">You’re 4th this week</T>
-          </View>
-          <ChevronRight size={18} color={colors.text3} />
-        </Card>
-      </Pressable>
     </Screen>
   );
 }

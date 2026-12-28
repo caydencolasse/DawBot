@@ -6,6 +6,7 @@ import { Banner, Button, Chip, NavHeader, Row, Screen } from '../../components/u
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
+import { savedOn } from '../../components/ideas';
 
 const START: Record<string, number[]> = {
   Kick: [0, 4, 8, 10, 12],
@@ -33,9 +34,9 @@ export default function BeatSketch() {
   const save = () => {
     // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
     if (
-      addIdea({ kind: 'beat', title: 'Beat sketch', meta: 'Just now · 124 BPM · 2 bars', projectId: 'summer-flip', section: 'Intro' })
+      addIdea({ kind: 'beat', title: 'Beat sketch', meta: `${savedOn()} · 124 BPM · 2 bars`, projectId: null })
     )
-      router.replace('/projects/summer-flip' as never);
+      router.replace('/ideas' as never);
   };
 
   return (

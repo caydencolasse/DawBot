@@ -1,41 +1,45 @@
-import { Flame, Laptop, Mail, Mic } from 'lucide-react-native';
-import { View } from 'react-native';
-import { Button, Card, Row, Screen, StepHeader, T, Title } from '../../components/ui';
-import { colors } from '../../theme';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
+import { Button, Screen, StepHeader, T, Title } from '../../components/ui';
 import { useScheme } from '../../scheme';
+import { useStore } from '../../store';
+import { colors, fonts } from '../../theme';
 
-// TODO(auth): wire these to Sign in with Apple, Google and email magic links.
-export default function CreateAccount() {
+// Saved on this phone. TODO(auth): add Sign in with Apple / Google / email so progress syncs across devices.
+export default function AboutYou() {
   useScheme();
+  const { name, setName } = useStore();
+  const [draft, setDraft] = useState(name);
+  const trimmed = draft.trim();
+  const next = () => {
+    if (!trimmed) return;
+    setName(trimmed);
+    router.push('/onboarding/link' as never);
+  };
+
   return (
-    <Screen
-      scroll
-      footer={
-        <>
-          <Button label="Continue with Apple" variant="light" href="/onboarding/link" />
-          <Button label="Continue with Google" variant="secondary" href="/onboarding/link" />
-          <Button label="Continue with email" variant="secondary" icon={Mail} href="/onboarding/link" />
-          <T v="muted" style={{ textAlign: 'center', paddingTop: 4 }}>By continuing you agree to the Terms of Service and Privacy Policy</T>
-        </>
-      }
-    >
+    <Screen scroll footer={<Button label="Continue" onPress={next} disabled={!trimmed} />}>
       <StepHeader value={1} />
-      <Title title="Save your progress" sub="Your streak, ideas and projects sync to the DAWbot plugin on your computer" style={{ paddingHorizontal: 20, paddingTop: 8 }} />
-      <Card style={{ margin: 20, marginTop: 32, padding: 20, gap: 16 }}>
-        <Row>
-          <Flame size={22} color={colors.coral} fill={colors.coral} />
-          <T>Keep your streak on every device</T>
-        </Row>
-        <Row>
-          <Mic size={22} color={colors.coralText} strokeWidth={1.75} />
-          <T>Back up every idea you capture</T>
-        </Row>
-        <Row>
-          <Laptop size={22} color={colors.coralText} strokeWidth={1.75} />
-          <T>Open your projects in the plugin</T>
-        </Row>
-      </Card>
-      <View />
+      <Title title="What should we call you?" sub="Your name shows on your profile. It stays on this phone." style={{ paddingHorizontal: 20, paddingTop: 8 }} />
+      <View style={{ margin: 20, marginTop: 28 }}>
+        <TextInput
+          accessibilityLabel="Your name"
+          autoFocus
+          autoCapitalize="words"
+          autoComplete="given-name"
+          textContentType="givenName"
+          returnKeyType="next"
+          maxLength={40}
+          placeholder="First name"
+          placeholderTextColor={colors.text3}
+          value={draft}
+          onChangeText={setDraft}
+          onSubmitEditing={next}
+          style={{ height: 56, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.card, fontFamily: fonts.medium, fontSize: 18, color: colors.text }}
+        />
+        <T v="muted" style={{ paddingTop: 10, paddingHorizontal: 4 }}>You can change it later in Settings.</T>
+      </View>
     </Screen>
   );
 }

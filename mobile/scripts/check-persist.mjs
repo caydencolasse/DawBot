@@ -30,15 +30,20 @@ const NOW = new Date(2026, 11, 17, 18, 30);
 const TODAY = localDay(NOW);
 
 const defaults = () => ({
+  name: 'Sam',
+  onboarded: true,
   daw: 'ableton',
   level: 'tracks',
   topics: ['beats', 'chords'],
   dailyMinutes: 10,
   streak: 13,
+  bestStreak: 21,
+  lastActiveDay: TODAY,
   xp: 340,
   minutesToday: 6,
-  ideas: [{ id: 'i1', kind: 'hum', title: 'Hummed hook', meta: 'Today', projectId: 'night-drive', section: 'Hook' }],
-  projects: [{ id: 'night-drive', name: 'Night Drive', daw: 'Ableton Live 12', bpm: 92, key: 'F minor', status: 'synced', sections: [{ name: 'Intro', sketched: true }] }],
+  completed: ['chords-e-minor'],
+  ideas: [{ id: 'i9', kind: 'hum', title: 'Hummed hook', meta: 'Today', projectId: 'p9', section: 'Hook' }],
+  projects: [{ id: 'p9', name: 'Night Drive', daw: 'Ableton Live 12', bpm: 92, key: 'F minor', status: 'synced', sections: [{ name: 'Intro', sketched: true }] }],
 });
 
 // In-memory storage that records writes and can fail reads, fail writes for some keys, or corrupt stored text.
@@ -166,7 +171,7 @@ test('invalid values and the copy fails: valid parts show, nothing is written', 
   const s = fakeStorage({ [STORE_KEY]: raw }, { failWrite: (k) => k.startsWith(KEPT_PREFIX) });
   const r = loadState(s, defaults(), NOW);
   assert.equal(r.status.kind, 'readOnly');
-  assert.equal(r.state.projects[0].id, 'night-drive');
+  assert.equal(r.state.projects[0].id, 'p9');
   assert.equal(s.data.get(STORE_KEY), raw);
 });
 
@@ -808,4 +813,39 @@ test('kept copies: listing and viewing everything never writes and leaves every 
   assert.equal(s.log.writes, 0);
   assert.deepEqual(s.data, before);
   assert.ok(keys.every(isKeptKey));
+});
+
+test('version 1 saves drop the sample content but keep what the person made', () => {
+  const v1 = {
+    daw: 'logic', level: 'tracks', topics: ['beats'], dailyMinutes: 15, streak: 13, xp: 340, minutesToday: 6,
+    ideas: [
+      { id: 'i1', kind: 'hum', title: 'Hummed hook', meta: 'Today', projectId: 'night-drive', section: 'Hook' },
+      { id: 'i101', kind: 'note', title: 'My lyric', meta: 'Today', projectId: null },
+    ],
+    projects: [
+      { id: 'night-drive', name: 'Night Drive', daw: 'Ableton Live 12', bpm: 92, key: 'F minor', status: 'synced', sections: [] },
+      { id: 'my-song-102', name: 'My song', daw: 'Logic Pro', bpm: 90, key: 'C major', status: 'phone', sections: [] },
+    ],
+  };
+  const s = fakeStorage({ [STORE_KEY]: envelope(v1, 1) });
+  const fresh = { ...defaults(), name: '', onboarded: false, streak: 0, bestStreak: 0, lastActiveDay: null, xp: 0, minutesToday: 0, completed: [], ideas: [], projects: [] };
+  const r = loadState(s, fresh, NOW);
+  assert.equal(r.status.kind, 'ok');
+  assert.deepEqual(r.state.ideas.map((i) => i.id), ['i101']);
+  assert.deepEqual(r.state.projects.map((p) => p.id), ['my-song-102']);
+  assert.equal(r.state.daw, 'logic');
+  assert.equal(r.state.dailyMinutes, 15);
+  assert.equal(r.state.streak, 0);
+  assert.equal(r.state.xp, 0);
+  assert.equal(r.state.onboarded, false);
+});
+
+test('a streak ends when the last lesson was before yesterday', () => {
+  const yesterday = localDay(new Date(2026, 11, 16));
+  const older = localDay(new Date(2026, 11, 14));
+  const kept = loadState(fakeStorage({ [STORE_KEY]: envelope({ ...defaults(), lastActiveDay: yesterday }) }), defaults(), NOW);
+  assert.equal(kept.state.streak, 13);
+  const ended = loadState(fakeStorage({ [STORE_KEY]: envelope({ ...defaults(), lastActiveDay: older }) }), defaults(), NOW);
+  assert.equal(ended.state.streak, 0);
+  assert.equal(ended.state.bestStreak, 21);
 });

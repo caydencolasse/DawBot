@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Check, Clock, Laptop, Target, Zap } from 'lucide-react-native';
+import { Check, Clock, Target, Zap } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Row, T } from '../../components/ui';
@@ -34,7 +34,6 @@ export default function LessonStart() {
         </View>
         <View style={{ marginTop: 24, gap: 8 }}>
           <Button label="Start lesson" onPress={() => router.replace('/lesson/chord' as never)} />
-          <Button label="Practice it in my DAW instead" variant="secondary" icon={Laptop} onPress={() => router.replace('/projects/send?lesson=chords-e-minor' as never)} />
         </View>
       </View>
     </View>

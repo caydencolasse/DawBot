@@ -5,15 +5,15 @@ import { useScheme } from '../../scheme';
 import { colors } from '../../theme';
 
 const icon = (Icon: LucideIcon) =>
-  function TabIcon({ color, focused }: { color: string; focused: boolean }) {
-    return <Icon size={24} color={color} strokeWidth={focused ? 2.25 : 1.9} />;
+  function TabIcon({ color, focused }: { color: unknown; focused: boolean }) {
+    return <Icon size={24} color={typeof color === 'string' ? color : undefined} strokeWidth={focused ? 2.25 : 1.9} />;
   };
 
 export default function TabsLayout() {
   useScheme();
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...(props as unknown as Parameters<typeof FloatingTabBar>[0])} />}
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
     >
       <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: icon(House) }} />

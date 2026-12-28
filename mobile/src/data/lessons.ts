@@ -1,24 +1,37 @@
 export type PathNode = {
   id: string;
   title: string;
-  state: 'done' | 'current' | 'locked' | 'review';
-  offset: number; // horizontal zig-zag offset on the path
+  review?: boolean;
+  ready: boolean; // false until the lesson's content ships; shown as "Coming soon"
 };
 
-export const UNIT = { number: 3, title: 'Minor keys & moods' };
+export type LessonState = 'done' | 'current' | 'locked' | 'soon';
+
+export const UNIT = { number: 1, title: 'Your first chords' };
 
 export const PATH: PathNode[] = [
-  { id: 'rhythm', title: 'Rhythm basics', state: 'done', offset: -70 },
-  { id: 'scales', title: 'Scales on the keys', state: 'done', offset: 40 },
-  { id: 'chords-e-minor', title: 'Chords in E minor', state: 'current', offset: -16 },
-  { id: 'bass', title: 'Bass that follows chords', state: 'locked', offset: 64 },
-  { id: 'review', title: 'Unit 3 review', state: 'review', offset: -48 },
+  { id: 'chords-e-minor', title: 'Chords in E minor', ready: true },
+  { id: 'bass', title: 'Bass that follows chords', ready: false },
+  { id: 'drums', title: 'Drums under your chords', ready: false },
+  { id: 'unit-1-review', title: 'Unit 1 review', review: true, ready: false },
 ];
+
+// Finished lessons are done; the first unfinished lesson that exists is next; later ones unlock in order.
+export function lessonStates(completed: readonly string[]): LessonState[] {
+  let nextFound = false;
+  return PATH.map((node) => {
+    if (completed.includes(node.id)) return 'done';
+    if (!node.ready) return 'soon';
+    if (nextFound) return 'locked';
+    nextFound = true;
+    return 'current';
+  });
+}
 
 export const CURRENT_LESSON = {
   id: 'chords-e-minor',
   title: 'Chords in E minor',
-  meta: 'Unit 3 · Lesson 3 of 5',
+  meta: 'Unit 1 · Lesson 1',
   minutes: 5,
   xp: 15,
   exercises: 8,

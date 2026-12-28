@@ -1,24 +1,12 @@
-import type { ReactNode } from 'react';
+import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheme } from '../scheme';
 import { colors, fonts } from '../theme';
 
-// Minimal shape of the props expo-router's <Tabs tabBar> passes in.
-type TabBarProps = {
-  state: { index: number; routes: { key: string; name: string; params?: object }[] };
-  descriptors: Record<string, { options: { title?: string; tabBarIcon?: (p: { focused: boolean; color: string; size: number }) => ReactNode } }>;
-  navigation: {
-    emit: (e: { type: 'tabPress'; target: string; canPreventDefault: true }) => { defaultPrevented: boolean };
-    navigate: (name: string, params?: object) => void;
-  };
-};
-
 // Floating rounded tab bar, modelled on Expo Go: the current tab sits in a soft pill and
 // takes the coral accent.
-export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) {
+export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   useScheme();
-  const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom - 6, 12), alignItems: 'center' }}>
       <View
@@ -47,8 +35,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: TabBarProps) 
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
               onPress={() => {
-                const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
               }}
               style={({ pressed }) => ({
                 flex: 1,

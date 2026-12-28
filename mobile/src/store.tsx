@@ -4,6 +4,8 @@ import { Platform } from 'react-native';
 import {
   canSave,
   commitRecovery,
+  dayBefore,
+  localDay,
   nextIdAfter,
   readState,
   requestTabOwnership,
@@ -42,40 +44,39 @@ type Actions = {
   storage: PersistStatus;
   retrySave: () => void;
   dismissStorageNotice: () => void;
+  setName: (name: string) => void;
+  finishOnboarding: () => void;
+  startOver: () => void;
   setDaw: (d: DawId) => void;
   setLevel: (l: Level) => void;
   toggleTopic: (t: Topic) => void;
   setDailyMinutes: (m: number) => void;
-  completeLesson: (xp: number, minutes: number) => void;
+  completeLesson: (lessonId: string, xp: number, minutes: number) => void;
   addIdea: (idea: Omit<Idea, 'id'>) => boolean; // false when DAWbot is read-only
   addProject: (p: Omit<Project, 'id' | 'status'>) => string; // '' when DAWbot is read-only
-  sendToStudio: (projectId: string) => void;
 };
 
 const StoreContext = createContext<(State & Actions) | null>(null);
 
 const SONG_SECTIONS = ['Intro', 'Verse', 'Hook', 'Verse 2', 'Bridge', 'Outro'];
 
+// A brand-new user starts with nothing: onboarding fills in the choices, and progress,
+// ideas and projects come only from what they do in the app.
 const initialState: State = {
-  appearance: 'system',
-  daw: 'ableton',
-  level: 'tracks',
-  topics: ['beats', 'chords', 'sound', 'daw'],
+  name: '',
+  onboarded: false,
+  daw: 'unsure',
+  level: 'new',
+  topics: [],
   dailyMinutes: 10,
-  streak: 13,
-  xp: 340,
-  minutesToday: 6,
-  ideas: [
-    { id: 'i1', kind: 'hum', title: 'Hummed hook', meta: 'Today · 0:14 · MIDI ready, F minor', projectId: 'night-drive', section: 'Hook' },
-    { id: 'i2', kind: 'chords', title: 'Chord loop', meta: 'Today · Fm D♭ A♭ E♭ · 92 BPM', projectId: 'night-drive', section: 'Verse' },
-    { id: 'i3', kind: 'beat', title: 'Beat sketch', meta: 'Yesterday · 124 BPM · 2 bars', projectId: 'summer-flip', section: 'Intro' },
-    { id: 'i4', kind: 'note', title: 'Lyric note', meta: 'Mon · headlights in the rain', projectId: null },
-  ],
-  projects: [
-    { id: 'night-drive', name: 'Night Drive', daw: 'Ableton Live 12', bpm: 92, key: 'F minor', status: 'synced', sections: SONG_SECTIONS.map((n, i) => ({ name: n, sketched: i < 3 })) },
-    { id: 'summer-flip', name: 'Summer flip', daw: 'Ableton Live 12', bpm: 124, key: 'A minor', status: 'phone', sections: ['Intro', 'Build', 'Drop', 'Break', 'Outro'].map((n, i) => ({ name: n, sketched: i < 1 })) },
-    { id: 'sunday-samples', name: 'Sunday Samples', daw: 'Logic Pro', bpm: 88, key: 'D minor', status: 'studio', sections: ['Intro', 'Verse', 'Hook', 'Verse 2', 'Outro'].map((n, i) => ({ name: n, sketched: i < 4 })) },
-  ],
+  streak: 0,
+  bestStreak: 0,
+  lastActiveDay: null,
+  xp: 0,
+  minutesToday: 0,
+  completed: [],
+  ideas: [],
+  projects: [],
 };
 
 let nextId = 100;
@@ -166,12 +167,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const kind = current.current.storage.kind;
         if (kind === 'recovered' || kind === 'partial') setStatus({ kind: 'ok' });
       },
+      setName: (name) => update((s) => ({ ...s, name })),
+      finishOnboarding: () => update((s) => ({ ...s, onboarded: true })),
+      startOver: () => update(() => initialState),
       setDaw: (daw) => update((s) => ({ ...s, daw })),
       setLevel: (level) => update((s) => ({ ...s, level })),
       toggleTopic: (t) => update((s) => ({ ...s, topics: s.topics.includes(t) ? s.topics.filter((x) => x !== t) : [...s.topics, t] })),
       setDailyMinutes: (dailyMinutes) => update((s) => ({ ...s, dailyMinutes })),
-      completeLesson: (xp, minutes) =>
-        update((s) => ({ ...s, xp: s.xp + xp, minutesToday: s.minutesToday + minutes, streak: s.minutesToday === 0 ? s.streak + 1 : s.streak })),
+      completeLesson: (lessonId, xp, minutes) =>
+        update((s) => {
+          const now = new Date();
+          const today = localDay(now);
+          // First lesson of the day extends a streak that ran through yesterday, or starts a new one.
+          const streak = s.lastActiveDay === today ? s.streak : s.lastActiveDay === dayBefore(now) ? s.streak + 1 : 1;
+          return {
+            ...s,
+            xp: s.xp + xp,
+            minutesToday: s.minutesToday + minutes,
+            streak,
+            bestStreak: Math.max(s.bestStreak, streak),
+            lastActiveDay: today,
+            completed: s.completed.includes(lessonId) ? s.completed : [...s.completed, lessonId],
+          };
+        }),
       addIdea: (idea) => {
         const id = `i${nextId++}`;
         return update((s) => ({ ...s, ideas: [{ ...idea, id }, ...s.ideas] }));
@@ -180,8 +198,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const id = `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${nextId++}`;
         return update((s) => ({ ...s, projects: [{ ...p, id, status: 'phone' }, ...s.projects] })) ? id : '';
       },
-      sendToStudio: (projectId) =>
-        update((s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? { ...p, status: 'synced' } : p)) })),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest values from `current`
     [state, storage, appearance],

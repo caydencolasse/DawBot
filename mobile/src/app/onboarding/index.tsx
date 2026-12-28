@@ -10,7 +10,6 @@ export default function Welcome() {
       footer={
         <>
           <Button label="Get started" href="/onboarding/daw" />
-          <Button label="I already have an account" variant="ghost" href="/onboarding/account" />
         </>
       }
     >

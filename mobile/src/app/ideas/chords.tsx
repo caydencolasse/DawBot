@@ -6,6 +6,7 @@ import { Banner, Button, Chip, NavHeader, Row, Screen, SectionHeader } from '../
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
+import { savedOn } from '../../components/ideas';
 
 // Diatonic chords of F minor.
 const PADS = [
@@ -27,9 +28,9 @@ export default function ChordSketch() {
   const save = () => {
     // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
     if (
-      addIdea({ kind: 'chords', title: 'Chord loop', meta: `Just now · ${slots.map(chordFor).join(' ')} · 92 BPM`, projectId: 'night-drive', section: 'Verse' })
+      addIdea({ kind: 'chords', title: 'Chord loop', meta: `${savedOn()} · ${slots.map(chordFor).join(' ')} · 92 BPM`, projectId: null })
     )
-      router.replace('/projects/night-drive' as never);
+      router.replace('/ideas' as never);
   };
 
   return (

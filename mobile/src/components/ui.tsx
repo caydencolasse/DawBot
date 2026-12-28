@@ -427,7 +427,7 @@ export function DawIcon({ id, size = 28 }: { id: DawId; size?: number }) {
   return <Image source={d.icon} style={{ width: size, height: size }} accessibilityIgnoresInvertColors />;
 }
 
-export function DawPill({ id = 'ableton', label = 'Ableton Live 12' }: { id?: DawId; label?: string }) {
+export function DawPill({ id, label }: { id: DawId; label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingLeft: 6, paddingRight: 12, borderRadius: radius.pill, backgroundColor: colors.card }}>
       <DawIcon id={id} size={24} />

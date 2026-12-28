@@ -21,3 +21,5 @@ export const DAWS: { id: DawId; name: string; icon: ImageSourcePropType | null }
 ];
 
 export const dawById = (id: DawId) => DAWS.find((d) => d.id === id) ?? DAWS[0];
+// For sentences: "in Logic Pro", or "in your DAW" before they've chosen one.
+export const dawName = (id: DawId) => (id === 'unsure' ? 'your DAW' : dawById(id).name);
