@@ -1,73 +1,112 @@
 import { router } from 'expo-router';
-import { Archive, Bell, ChevronRight, CircleQuestionMark, CreditCard, Laptop, LogOut, Music, RefreshCw, Shield, Target, Volume2, type LucideIcon } from 'lucide-react-native';
+import { Archive, ChevronRight, CircleQuestionMark, Laptop, RotateCcw, User, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
-import { Button, Card, NavHeader, Screen, T, Toggle } from '../components/ui';
-import { useStore } from '../store';
-import { colors } from '../theme';
+import { Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { DAWS } from '../assets';
+import { Button, Card, Chip, NavHeader, Screen, T } from '../components/ui';
+import { PLUGIN_URL } from '../config';
 import { useScheme } from '../scheme';
+import { useStore } from '../store';
+import { colors, fonts } from '../theme';
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+const GOALS = [5, 10, 15, 20];
+
+function Group({ title, children, padded }: { title: string; children: ReactNode; padded?: boolean }) {
   return (
     <View style={{ gap: 8, paddingTop: 16 }}>
-      <T v="muted" style={{ fontFamily: 'Inter_600SemiBold', paddingHorizontal: 4 }}>{title}</T>
-      <Card style={{ overflow: 'hidden' }}>{children}</Card>
+      <T v="muted" style={{ fontFamily: fonts.semibold, paddingHorizontal: 4 }}>{title}</T>
+      <Card style={[{ overflow: 'hidden' }, padded && { padding: 16, gap: 12 }]}>{children}</Card>
     </View>
   );
 }
 
 function NavRow({ icon: Icon, title, value, last, onPress }: { icon: LucideIcon; title: string; value?: string; last?: boolean; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ height: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ height: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
       <Icon size={20} color={colors.text2} strokeWidth={1.75} />
       <T style={{ flex: 1 }}>{title}</T>
       {value ? <T v="small">{value}</T> : null}
-      <ChevronRight size={16} color={colors.text3} />
+      {onPress ? <ChevronRight size={16} color={colors.text3} /> : null}
     </Pressable>
-  );
-}
-
-function SwitchRow({ icon: Icon, title, sub, value, onChange, last }: { icon: LucideIcon; title: string; sub?: string; value: boolean; onChange: (v: boolean) => void; last?: boolean }) {
-  return (
-    <View style={{ minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
-      <Icon size={20} color={colors.text2} strokeWidth={1.75} />
-      <View style={{ flex: 1 }}>
-        <T>{title}</T>
-        {sub ? <T v="muted">{sub}</T> : null}
-      </View>
-      <Toggle value={value} onChange={onChange} label={title} />
-    </View>
   );
 }
 
 export default function Settings() {
   useScheme();
-  const { dailyMinutes } = useStore();
-  const [reminder, setReminder] = useState(true);
-  const [sounds, setSounds] = useState(true);
-  const [autoSend, setAutoSend] = useState(true);
+  const { name, setName, daw, setDaw, dailyMinutes, setDailyMinutes, startOver } = useStore();
+  const [draft, setDraft] = useState(name);
+  const [confirming, setConfirming] = useState(false);
+  const saveName = () => {
+    const t = draft.trim();
+    if (t && t !== name) setName(t);
+    else setDraft(name);
+  };
 
   return (
     <Screen scroll>
       <NavHeader title="Settings" />
       <View style={{ paddingHorizontal: 20 }}>
-        <Group title="Learning">
-          <NavRow icon={Target} title="Daily goal" value={`${dailyMinutes} min`} />
-          <SwitchRow icon={Bell} title="Practice reminder" sub="7:30 PM every day" value={reminder} onChange={setReminder} />
-          <SwitchRow icon={Volume2} title="Lesson sounds" value={sounds} onChange={setSounds} last />
+        <Group title="Profile" padded>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <User size={20} color={colors.text2} strokeWidth={1.75} />
+            <TextInput
+              accessibilityLabel="Your name"
+              value={draft}
+              onChangeText={setDraft}
+              onBlur={saveName}
+              onSubmitEditing={saveName}
+              returnKeyType="done"
+              maxLength={40}
+              placeholder="Your name"
+              placeholderTextColor={colors.text3}
+              style={{ flex: 1, height: 40, fontFamily: fonts.regular, fontSize: 15, color: colors.text }}
+            />
+          </View>
         </Group>
+
+        <Group title="Daily goal" padded>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {GOALS.map((g) => (
+              <Chip key={g} small label={`${g} min`} on={dailyMinutes === g} onPress={() => setDailyMinutes(g)} />
+            ))}
+          </View>
+        </Group>
+
+        <Group title="Your DAW" padded>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {DAWS.map((d) => (
+              <Chip key={d.id} small label={d.name} on={daw === d.id} onPress={() => setDaw(d.id)} />
+            ))}
+          </ScrollView>
+        </Group>
+
         <Group title="Studio">
-          <NavRow icon={Music} title="Default DAW" value="Ableton Live 12" />
-          <NavRow icon={Laptop} title="Linked computer" value="MacBook Pro" />
-          <SwitchRow icon={RefreshCw} title="Auto-send new ideas" sub="Ideas in a project go to the plugin" value={autoSend} onChange={setAutoSend} last />
+          <NavRow icon={Laptop} title="DAWbot plugin" value="Not linked" onPress={() => Linking.openURL(PLUGIN_URL)} last />
         </Group>
-        <Group title="Account">
-          <NavRow icon={CreditCard} title="Subscription" value="Free trial" />
-          <NavRow icon={Shield} title="Privacy and data" />
+
+        <Group title="App">
           <NavRow icon={Archive} title="Kept copies" onPress={() => router.push('/kept-copies' as never)} />
-          <NavRow icon={CircleQuestionMark} title="Help and support" last />
+          <NavRow icon={CircleQuestionMark} title="Help and support" onPress={() => Linking.openURL(PLUGIN_URL)} last />
         </Group>
-        <Button label="Sign out" variant="ghost" icon={LogOut} onPress={() => router.replace('/onboarding' as never)} style={{ marginTop: 8 }} />
+
+        <View style={{ paddingTop: 24, gap: 8 }}>
+          {confirming ? (
+            <>
+              <T v="small" style={{ textAlign: 'center' }}>This erases your name, progress, ideas and projects on this phone.</T>
+              <Button
+                label="Erase everything"
+                variant="danger"
+                onPress={() => {
+                  startOver();
+                  router.replace('/onboarding' as never);
+                }}
+              />
+              <Button label="Keep my data" variant="ghost" onPress={() => setConfirming(false)} />
+            </>
+          ) : (
+            <Button label="Start over" variant="ghost" icon={RotateCcw} onPress={() => setConfirming(true)} />
+          )}
+        </View>
       </View>
     </Screen>
   );

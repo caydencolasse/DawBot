@@ -12,5 +12,8 @@ export const IDEA_ROUTES: Record<IdeaKind, string> = {
   hum: '/ideas/hum',
   chords: '/ideas/chords',
   beat: '/ideas/beat',
-  note: '/ideas/hum',
+  note: '/ideas/note',
 };
+
+// Short date stored with a saved idea, e.g. "Dec 28".
+export const savedOn = () => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });

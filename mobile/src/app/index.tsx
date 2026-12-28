@@ -1,9 +1,10 @@
 import { Redirect } from 'expo-router';
 import { useScheme } from '../scheme';
+import { useStore } from '../store';
 
-// First launch goes through onboarding. Once accounts exist, check auth here and
-// send signed-in users straight to /learn.
+// First launch goes through onboarding; after that the app opens on Home.
 export default function Index() {
   useScheme();
-  return <Redirect href="/onboarding" />;
+  const { onboarded } = useStore();
+  return <Redirect href={onboarded ? '/home' : '/onboarding'} />;
 }

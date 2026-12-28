@@ -3,6 +3,7 @@ import { Check, ChevronRight, Download, Ellipsis, Play } from 'lucide-react-nati
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Card, IconButton, NavHeader, Pill, Row, Screen, SectionHeader, T, Toggle, Waveform } from '../../components/ui';
+import { savedOn } from '../../components/ideas';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
@@ -42,9 +43,9 @@ export default function HumResult() {
   const save = () => {
     // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
     if (
-      addIdea({ kind: 'hum', title: 'Hummed hook', meta: 'Just now · 0:14 · MIDI ready, F minor', projectId: 'night-drive', section: 'Hook' })
+      addIdea({ kind: 'hum', title: 'Hummed melody', meta: `${savedOn()} · 0:14`, projectId: null })
     )
-      router.replace('/projects/night-drive' as never);
+      router.replace('/ideas' as never);
   };
 
   return (
@@ -54,7 +55,7 @@ export default function HumResult() {
         <Row gap={10}>
           {/* TODO(export): write a .mid file and open the share sheet */}
           <Button label=".mid" variant="secondary" icon={Download} style={{ width: 120 }} />
-          <Button label="Save to Night Drive" onPress={save} style={{ flex: 1 }} />
+          <Button label="Save idea" onPress={save} style={{ flex: 1 }} />
         </Row>
       }
     >

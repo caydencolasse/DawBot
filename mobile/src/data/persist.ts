@@ -33,20 +33,25 @@ export type Project = {
 };
 
 export type State = {
+  name: string;
+  onboarded: boolean;
   daw: DawId;
   level: Level;
   topics: Topic[];
   dailyMinutes: number;
   streak: number;
+  bestStreak: number;
+  lastActiveDay: string | null; // local YYYY-MM-DD of the last finished lesson
   xp: number;
   minutesToday: number;
+  completed: string[]; // ids of finished lessons
   ideas: Idea[];
   projects: Project[];
 };
 
 export const STORE_KEY = 'dawbot.store';
 export const KEPT_PREFIX = 'dawbot.store.kept.';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // The subset of the Web Storage API we use; globalThis.localStorage on device (expo-sqlite) and web.
 export type KeyValueStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -65,11 +70,28 @@ export type PersistStatus =
 const NO_SAVE: PersistStatus['kind'][] = ['newer', 'readOnly', 'waiting', 'otherTab', 'noTabLock'];
 export const canSave = (s: PersistStatus) => !NO_SAVE.includes(s.kind);
 
+// Sample content that test builds (save version 1) started with. Version 2 starts empty.
+const SAMPLE_IDEA_IDS = ['i1', 'i2', 'i3', 'i4'];
+const SAMPLE_PROJECT_IDS = ['night-drive', 'summer-flip', 'sunday-samples'];
+
 // Older save versions convert step by step to SAVE_VERSION. A version with no step here is unreadable.
-const MIGRATIONS: Record<number, (state: unknown) => unknown> = {};
+const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
+  // 1 → 2: drop the sample ideas, projects and progress; keep everything the person made and chose.
+  1: (state) => {
+    if (!isObj(state)) return state;
+    const keep = (list: unknown, sample: string[]) =>
+      Array.isArray(list) ? list.filter((x) => !(isObj(x) && isStr(x.id) && sample.includes(x.id))) : list;
+    const { streak: _streak, xp: _xp, minutesToday: _minutes, ...rest } = state;
+    return { ...rest, ideas: keep(state.ideas, SAMPLE_IDEA_IDS), projects: keep(state.projects, SAMPLE_PROJECT_IDS) };
+  },
+};
 
 export const localDay = (now: Date) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+export const dayBefore = (now: Date) => localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -136,15 +158,31 @@ export function restoreState(v: Obj, defaults: State): { state: State; dropped: 
       }
     }
   }
+  let completed = defaults.completed;
+  if (v.completed !== undefined) {
+    if (!Array.isArray(v.completed)) drop();
+    else {
+      completed = [];
+      for (const c of v.completed) {
+        if (isStr(c) && !completed.includes(c)) completed.push(c);
+        else drop();
+      }
+    }
+  }
   return {
     state: {
+      name: pick(v.name, isStr, defaults.name),
+      onboarded: pick(v.onboarded, (x): x is boolean => typeof x === 'boolean', defaults.onboarded),
       daw: pick(v.daw, (x): x is DawId => oneOf(DAW_IDS, x), defaults.daw),
       level: pick(v.level, (x): x is Level => oneOf(LEVELS, x), defaults.level),
       topics,
       dailyMinutes: pick(v.dailyMinutes, isCount, defaults.dailyMinutes),
       streak: pick(v.streak, isCount, defaults.streak),
+      bestStreak: pick(v.bestStreak, isCount, defaults.bestStreak),
+      lastActiveDay: pick(v.lastActiveDay, (x): x is string | null => x === null || isDay(x), defaults.lastActiveDay),
       xp: pick(v.xp, isCount, defaults.xp),
       minutesToday: pick(v.minutesToday, isCount, defaults.minutesToday),
+      completed,
       ideas: toList(v.ideas, toIdea, defaults.ideas, drop),
       projects: toList(v.projects, toProject, defaults.projects, drop),
     },
@@ -226,6 +264,8 @@ export function readState(storage: KeyValueStorage | undefined, defaults: State,
   let state = restored.state;
   // Minutes practised only count for the day they were saved on.
   if (readable && isObj(envelope) && envelope.day !== localDay(now)) state = { ...state, minutesToday: 0 };
+  // A streak survives only while the last lesson was today or yesterday.
+  if (state.streak > 0 && state.lastActiveDay !== localDay(now) && state.lastActiveDay !== dayBefore(now)) state = { ...state, streak: 0 };
 
   if (readable && restored.dropped === 0) return { state, status: { kind: 'ok' }, raw, recover: null };
   return { state, status: { kind: 'ok' }, raw, recover: { raw, readable, dropped: restored.dropped } };

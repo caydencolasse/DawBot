@@ -1,8 +1,8 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Bookmark, Ellipsis, Laptop, RefreshCw, Target } from 'lucide-react-native';
-import { Pressable, Text, View } from 'react-native';
-import { IDEA_ICONS, IDEA_ROUTES } from '../../components/ideas';
-import { Banner, Button, IconButton, IconTile, NavHeader, Pill, Row, Screen, SectionHeader, T } from '../../components/ui';
+import { useLocalSearchParams } from 'expo-router';
+import { FolderX, Laptop, Target } from 'lucide-react-native';
+import { Text, View } from 'react-native';
+import { IDEA_ICONS } from '../../components/ideas';
+import { Banner, EmptyState, IconTile, NavHeader, Pill, Row, Screen, SectionHeader, T } from '../../components/ui';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
@@ -13,23 +13,29 @@ export default function ProjectDetail() {
   useScheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { projects, ideas } = useStore();
-  const project = projects.find((p) => p.id === id) ?? projects[0];
+  const project = projects.find((p) => p.id === id);
+
+  if (!project) {
+    return (
+      <Screen>
+        <NavHeader />
+        <EmptyState icon={FolderX} title="Project not found" body="It may have been removed from this phone." style={{ marginTop: 24 }} />
+      </Screen>
+    );
+  }
+
   const projectIdeas = ideas.filter((i) => i.projectId === project.id);
   const sketched = project.sections.filter((s) => s.sketched).length;
   const next = project.sections.find((s) => !s.sketched);
 
   return (
-    <Screen scroll footer={<Button label="Send to studio" icon={Laptop} href={`/projects/send?id=${project.id}`} />}>
-      <NavHeader right={<IconButton icon={Ellipsis} label="More options" />} />
+    <Screen scroll>
+      <NavHeader />
       <View style={{ paddingHorizontal: 20, gap: 4 }}>
         <T v="title" style={{ fontSize: 28 }}>{project.name}</T>
-        <T v="small" style={{ color: colors.text3 }}>{project.daw} · {project.bpm} BPM · {project.key}</T>
+        <T v="small" style={{ color: colors.text3 }}>{[project.daw, `${project.bpm} BPM`, project.key].filter(Boolean).join(' · ')}</T>
       </View>
-      {project.status === 'synced' ? (
-        <Banner icon={RefreshCw} tone="green" body="Synced to your studio · opens in the plugin" style={{ marginHorizontal: 20, marginTop: 16, paddingVertical: 12 }} />
-      ) : (
-        <Banner icon={Laptop} tone="neutral" body="Only on your phone so far. Send it to your studio when you're ready" style={{ marginHorizontal: 20, marginTop: 16, paddingVertical: 12 }} />
-      )}
+      <Banner icon={Laptop} tone="neutral" body="Saved on your phone. Opening projects in the DAWbot plugin is coming soon." style={{ marginHorizontal: 20, marginTop: 16, paddingVertical: 12 }} />
 
       <SectionHeader title="Song map" right={`${sketched} of ${project.sections.length} sections`} style={{ paddingHorizontal: 20, paddingTop: 24 }} />
       <Row gap={4} style={{ paddingHorizontal: 20, paddingTop: 12, alignItems: 'flex-start' }}>
@@ -41,31 +47,22 @@ export default function ProjectDetail() {
         ))}
       </Row>
       {next ? (
-        <Banner icon={Target} tone="neutral" title={`Next: sketch ${next.name}`} body="Reuse the chord loop and strip the drums back to kick and hats" style={{ marginHorizontal: 20, marginTop: 16 }} />
+        <Banner icon={Target} tone="neutral" title={`Next: sketch the ${next.name}`} body="Hum a melody, build a chord loop or tap a beat for it." style={{ marginHorizontal: 20, marginTop: 16 }} />
       ) : null}
 
       <SectionHeader title="Ideas & notes" style={{ paddingHorizontal: 20, paddingTop: 20 }} />
       <View style={{ paddingHorizontal: 20, paddingTop: 4 }}>
+        {projectIdeas.length === 0 ? <T v="small" style={{ paddingVertical: 12 }}>No ideas in this project yet.</T> : null}
         {projectIdeas.map((idea) => (
-          <Pressable key={idea.id} accessibilityRole="button" onPress={() => router.push(IDEA_ROUTES[idea.kind] as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+          <View key={idea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
             <IconTile icon={IDEA_ICONS[idea.kind]} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <T v="bodyStrong">{idea.title}</T>
               <T v="muted" numberOfLines={1}>{idea.meta}</T>
             </View>
             {idea.section ? <Pill label={idea.section} /> : null}
-          </Pressable>
+          </View>
         ))}
-        {project.id === 'night-drive' ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/projects/saved' as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-            <IconTile icon={Bookmark} />
-            <View style={{ flex: 1 }}>
-              <T v="bodyStrong">Vocal stutter recipe</T>
-              <T v="muted">Saved from the plugin</T>
-            </View>
-            <Pill label="Hook" />
-          </Pressable>
-        ) : null}
       </View>
     </Screen>
   );

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { dawById } from '../../assets';
 import { Button, DawIcon, NavHeader, Row, Screen, SelectCard, T } from '../../components/ui';
 import { SONG_SECTIONS, useStore } from '../../store';
 import { colors, fonts, radius } from '../../theme';
@@ -14,7 +15,7 @@ const TEMPLATES = [
   { id: 'club', title: 'Club track', body: 'Build, drop, breakdown', sections: ['Intro', 'Build', 'Drop', 'Break', 'Drop 2', 'Outro'] },
 ];
 
-function Field({ label, value, onChangeText, id }: { label: string; value: string; onChangeText: (v: string) => void; id: string }) {
+function Field({ label, value, onChangeText, id, placeholder, numeric }: { label: string; value: string; onChangeText: (v: string) => void; id: string; placeholder?: string; numeric?: boolean }) {
   return (
     <View style={{ gap: 8, flex: 1 }}>
       <T v="small" style={{ fontSize: 13 }}>{label}</T>
@@ -23,6 +24,8 @@ function Field({ label, value, onChangeText, id }: { label: string; value: strin
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
+        placeholder={placeholder}
+        keyboardType={numeric ? 'number-pad' : 'default'}
         placeholderTextColor={colors.text3}
         style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, color: colors.text, paddingHorizontal: 14, fontFamily: fonts.regular, fontSize: 15 }}
       />
@@ -32,19 +35,19 @@ function Field({ label, value, onChangeText, id }: { label: string; value: strin
 
 export default function NewProject() {
   useScheme();
-  const { addProject } = useStore();
-  const [name, setName] = useState('Night Drive 2');
-  const [bpm, setBpm] = useState('92');
-  const [key, setKey] = useState('F minor');
-  const [vibe, setVibe] = useState('Late-night synthwave, warm bass');
+  const { addProject, daw } = useStore();
+  const [name, setName] = useState('');
+  const [bpm, setBpm] = useState('120');
+  const [key, setKey] = useState('');
   const [template, setTemplate] = useState('song');
+  const dawLabel = daw === 'unsure' ? 'Not chosen yet' : dawById(daw).name;
 
   const create = () => {
     const t = TEMPLATES.find((x) => x.id === template) ?? TEMPLATES[1];
     const id = addProject({
       name: name.trim() || 'Untitled',
-      daw: 'Ableton Live 12',
-      bpm: parseInt(bpm, 10) || 120,
+      daw: daw === 'unsure' ? '' : dawById(daw).name,
+      bpm: Math.min(300, Math.max(20, parseInt(bpm, 10) || 120)),
       key: key.trim() || 'C major',
       sections: t.sections.map((s) => ({ name: s, sketched: false })),
     });
@@ -55,22 +58,21 @@ export default function NewProject() {
     <Screen scroll edges={['top', 'bottom']} footer={<Button label="Create project" onPress={create} disabled={!name.trim()} />}>
       <NavHeader title="New project" close />
       <View style={{ paddingHorizontal: 20, gap: 16 }}>
-        <Field id="name" label="Project name" value={name} onChangeText={setName} />
+        <Field id="name" label="Project name" value={name} onChangeText={setName} placeholder="e.g. Late night idea" />
         <View style={{ gap: 8 }}>
           <T v="small" style={{ fontSize: 13 }}>DAW</T>
-          <Pressable accessibilityRole="button" accessibilityLabel="DAW, Ableton Live 12" style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`DAW, ${dawLabel}. Change it in Settings`} onPress={() => router.push('/settings' as never)} style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.card, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Row gap={10}>
-              <DawIcon id="ableton" size={24} />
-              <Text style={{ fontFamily: fonts.regular, fontSize: 15, color: colors.text }}>Ableton Live 12</Text>
+              <DawIcon id={daw} size={24} />
+              <Text style={{ fontFamily: fonts.regular, fontSize: 15, color: daw === 'unsure' ? colors.text3 : colors.text }}>{dawLabel}</Text>
             </Row>
             <ChevronRight size={16} color={colors.text3} />
           </Pressable>
         </View>
         <Row gap={12}>
-          <Field id="bpm" label="Tempo (BPM)" value={bpm} onChangeText={setBpm} />
-          <Field id="key" label="Key" value={key} onChangeText={setKey} />
+          <Field id="bpm" label="Tempo (BPM)" value={bpm} onChangeText={setBpm} numeric />
+          <Field id="key" label="Key" value={key} onChangeText={setKey} placeholder="e.g. A minor" />
         </Row>
-        <Field id="vibe" label="Vibe or reference (optional)" value={vibe} onChangeText={setVibe} />
         <View style={{ gap: 8 }}>
           <T v="small" style={{ fontSize: 13 }}>Song map</T>
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

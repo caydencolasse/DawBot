@@ -1,24 +1,24 @@
 import { router } from 'expo-router';
-import { Check, Flame, Lock, Play, Trophy, Zap } from 'lucide-react-native';
+import { Check, Clock, Flame, Lock, Play, Trophy, Zap } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { ListRow, PageTitle, ProgressBar, Row, Screen, SectionLabel, T } from '../../components/ui';
-import { PATH, UNIT, type PathNode } from '../../data/lessons';
+import { PATH, UNIT, lessonStates, type LessonState, type PathNode } from '../../data/lessons';
+import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
-import { useScheme } from '../../scheme';
 
-const ICON = { done: Check, current: Play, locked: Lock, review: Trophy } as const;
-const STATE = { done: 'Done', current: 'Up next', locked: 'Locked', review: 'Review' } as const;
+const STATE_LABEL: Record<LessonState, string> = { done: 'Done', current: 'Up next', locked: 'Locked', soon: 'Coming soon' };
 
-function Lesson({ node, n }: { node: PathNode; n: number }) {
-  const open = node.state !== 'locked';
+function Lesson({ node, state, n }: { node: PathNode; state: LessonState; n: number }) {
+  const open = state === 'current' || state === 'done';
+  const icon = state === 'done' ? Check : state === 'current' ? Play : state === 'soon' ? (node.review ? Trophy : Clock) : Lock;
   return (
     <ListRow
-      icon={ICON[node.state]}
-      tone={node.state === 'current' ? 'coral' : node.state === 'done' ? 'dark' : 'neutral'}
+      icon={icon}
+      tone={state === 'current' ? 'coral' : state === 'done' ? 'dark' : 'neutral'}
       dim={!open}
       title={node.title}
-      sub={`${node.state === 'review' ? 'Unit review' : `Lesson ${n}`} · ${STATE[node.state]}`}
+      sub={`${node.review ? 'Unit review' : `Lesson ${n}`} · ${STATE_LABEL[state]}`}
       onPress={open ? () => router.push('/lesson/start' as never) : undefined}
     />
   );
@@ -26,8 +26,11 @@ function Lesson({ node, n }: { node: PathNode; n: number }) {
 
 export default function Learn() {
   useScheme();
-  const { streak, xp, minutesToday, dailyMinutes } = useStore();
-  let lesson = 0;
+  const { streak, xp, minutesToday, dailyMinutes, completed } = useStore();
+  const states = lessonStates(completed);
+  // Lesson numbers skip the review, which has no number.
+  const numbers = PATH.map((_, i) => PATH.slice(0, i + 1).filter((p) => !p.review).length);
+
   return (
     <Screen scroll tabs>
       <PageTitle title="Learn" sub="Learn to make music with bite-sized interactive lessons." />
@@ -42,7 +45,7 @@ export default function Learn() {
           <T v="bodyStrong" style={{ fontSize: 16 }}>Daily goal</T>
           <Row gap={14}>
             <Row gap={4}>
-              <Flame size={18} color={colors.coral} fill={colors.coral} />
+              <Flame size={18} color={colors.coral} fill={streak > 0 ? colors.coral : 'transparent'} />
               <T v="bodyStrong">{streak}</T>
             </Row>
             <Row gap={4}>
@@ -51,7 +54,9 @@ export default function Learn() {
             </Row>
           </Row>
         </Row>
-        <ProgressBar value={minutesToday / dailyMinutes} />
+        <View style={{ flexDirection: 'row' }}>
+          <ProgressBar value={minutesToday / dailyMinutes} />
+        </View>
         <T v="small" style={{ fontVariant: ['tabular-nums'] }}>
           {Math.min(minutesToday, dailyMinutes)} of {dailyMinutes} minutes today
         </T>
@@ -59,11 +64,11 @@ export default function Learn() {
 
       <SectionLabel title={`Unit ${UNIT.number} · ${UNIT.title}`} />
       <View style={{ gap: 10 }}>
-        {PATH.map((node) => {
-          if (node.state !== 'review') lesson += 1;
-          return <Lesson key={node.id} node={node} n={lesson} />;
-        })}
+        {PATH.map((node, i) => (
+          <Lesson key={node.id} node={node} state={states[i]} n={numbers[i]} />
+        ))}
       </View>
+      <T v="muted" style={{ paddingHorizontal: 24, paddingTop: 12 }}>New lessons are added regularly.</T>
     </Screen>
   );
 }

@@ -31,18 +31,17 @@ npm run test:persist    # saving and restoring, with synthetic broken, newer-ver
 | --- | --- | --- |
 | Welcome | `/onboarding` | `src/app/onboarding/index.tsx` |
 | Pick your DAW · level · goals | `/onboarding/daw`, `/level`, `/goals` | `src/app/onboarding/*.tsx` |
-| Create account · link your studio | `/onboarding/account`, `/link` | `src/app/onboarding/*.tsx` |
+| Your name · get the plugin | `/onboarding/account`, `/link` | `src/app/onboarding/*.tsx`; finishing sets `onboarded`, so later launches open on Home |
 | Home (tab) | `/home` | `src/app/(tabs)/home.tsx`: studio status, continue learning, capture, recent ideas, projects |
 | Learn (tab) | `/learn` | `src/app/(tabs)/learn.tsx`: daily goal and the unit's lessons as a list |
 | Lesson start sheet | `/lesson/start` | transparent modal |
 | Lessons: build the chord · ear training · put steps in order | `/lesson/chord`, `/listen`, `/order` | with right / wrong result trays |
 | Lesson complete | `/lesson/complete` | awards XP, offers "Send to studio" |
-| Streak & achievements · weekly league | `/streak`, `/league` | |
+| Streak & achievements | `/streak` | computed from real progress |
 | All ideas (from Home) | `/ideas` | `src/app/ideas/index.tsx` |
-| Record a hum · hum to MIDI · chord sketch · beat sketch | `/ideas/record`, `/hum`, `/chords`, `/beat` | |
+| Chord sketch · beat sketch · text note | `/ideas/chords`, `/beat`, `/note` | Hum (`/ideas/record`, `/hum`) is built but not linked until recording ships |
 | All projects (from Home) · project detail · new project | `/projects`, `/projects/[id]`, `/projects/new` | |
-| Send to studio · saved answer from the plugin | `/projects/send`, `/projects/saved` | |
-| DAWbot chat (tab) | `/ask` | theory and sound questions; DAW-specific help lives in the plugin |
+| DAWbot chat (tab) | `/ask` | calls `POST /v1/coach` (`src/data/coach.ts`); off until `EXPO_PUBLIC_DAWBOT_API_URL` is set |
 | Profile (tab) · settings | `/profile`, `/settings` | Profile → Appearance switches Automatic, Light or Dark |
 
 ## Project layout
@@ -52,22 +51,25 @@ src/app/            routes (Expo Router); _layout.tsx loads fonts and the store
 src/components/     ui.tsx (page titles, section labels, list rows, buttons, chips, piano, waveform), TabBar.tsx (floating tab bar), lesson.tsx, ideas.tsx
 src/theme.ts        light and dark colour tokens; src/scheme.tsx picks one from Profile → Appearance or the phone setting
 src/data/           lesson content
-src/store.tsx       app state (DAW, goals, streak, XP, ideas, projects), saved on the device
+src/store.tsx       app state (name, DAW, goals, streak, XP, finished lessons, ideas, projects), saved on the device.
+                    A new install starts empty; save version 1 (test builds) drops the old sample content on upgrade
+src/config.ts       plugin link and DAWbot API settings (see .env.example)
 src/data/persist.ts save format, validation and recovery rules for the stored state
 src/theme.ts        colors, fonts, type scale (shared with the plugin's look)
 assets/images/      robot renders, logo, DAW icons
 ```
 
-## What's mocked (next steps)
+## Not built yet (next steps)
 
-Search the code for `TODO(` to find each one.
+The app has no sample data: everything shown comes from what the person does. These parts are switched off or
+marked "coming soon" until they exist. Search the code for `TODO(` to find each one.
 
-- **Accounts:** Sign in with Apple / Google / email (`onboarding/account.tsx`).
-- **Plugin sync:** pairing code, "Send to studio" and project sync need endpoints on the DAWbot API
-  (`server/`), which the plugin polls on launch.
-- **Audio:** recording, playback of lesson loops and sketches (`expo-audio`), and hum-to-MIDI on the
-  server.
-- **Ask:** wire to `server/coach.mjs` with a mobile mode (no screen capture, no DAW actions).
+- **Accounts:** Sign in with Apple / Google / email. Today the name and progress stay on the phone.
+- **Plugin sync:** pairing phone and plugin and sending projects to it need endpoints on the DAWbot API (`server/`).
+- **Audio:** recording, playback of lesson loops and sketches (`expo-audio`), and hum-to-MIDI on the server.
+- **More lessons:** only "Chords in E minor" has content; the rest of Unit 1 shows "Coming soon" (`src/data/lessons.ts`).
+- **Chat in production:** deploy `server/proxy.mjs` (or the real API) with HTTPS, set `EXPO_PUBLIC_DAWBOT_API_URL`
+  in the EAS build profile, and replace the shared dev token with per-user tokens once accounts ship.
 - **Persistence:** the store is saved on the device under `dawbot.store` (`expo-sqlite`'s `localStorage` on iOS and
   Android, the browser's on web). Saved data that can't be read or is partly invalid is copied to a
   `dawbot.store.kept.<length>-<hash>` key, named after its content, and read back before anything replaces it.
