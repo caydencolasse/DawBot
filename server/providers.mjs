@@ -217,7 +217,13 @@ export function createProviders({ env = process.env, fetchImpl = fetch, coach } 
     },
 
     async coach(input) {
-      return { info: await coach(input) };
+      try {
+        return { info: await coach(input) };
+      } catch (e) {
+        console.error('[coach]', e.message);
+        // The coach's own messages are written for whoever runs the server.
+        throw fail(e.status === 422 ? 'DAWbot could not help with that one. Try asking another way.' : 'DAWbot could not answer right now. Try again in a minute.', e.status ?? 502);
+      }
     },
 
     async youtube(input) {

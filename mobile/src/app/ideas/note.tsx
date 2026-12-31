@@ -1,34 +1,40 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
-import { savedOn } from '../../components/ideas';
-import { Button, NavHeader, Screen, T } from '../../components/ui';
+import { Button, NavHeader, Screen } from '../../components/ui';
 import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 
-// A quick text idea: a lyric, a reference track, a sound to try.
-export default function NewNote() {
+// A text idea: a lyric, a reference track, a sound to try.
+export default function NoteEditor() {
   useScheme();
-  const { addIdea } = useStore();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const ready = title.trim() !== '' || body.trim() !== '';
+  const { id, projectId, section } = useLocalSearchParams<{ id?: string; projectId?: string; section?: string }>();
+  const { ideas, addIdea, updateIdea } = useStore();
+  const editing = ideas.find((i) => i.id === id);
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [text, setText] = useState(editing?.data?.type === 'note' ? editing.data.text : '');
+  const ready = title.trim() !== '' || text.trim() !== '';
 
   const save = () => {
-    if (!ready) return;
-    const text = body.trim().replace(/\s+/g, ' ');
+    const data = { type: 'note' as const, text: text.trim() };
+    const name = title.trim() || text.trim().split('\n')[0].slice(0, 40) || 'Note';
     // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
-    if (addIdea({ kind: 'note', title: title.trim() || 'Note', meta: text ? `${savedOn()} · ${text.slice(0, 120)}` : savedOn(), projectId: null })) router.replace('/ideas' as never);
+    if (editing) {
+      if (updateIdea(editing.id, { title: name, data })) router.back();
+      return;
+    }
+    const made = addIdea({ title: name, data, projectId: projectId ?? null, section });
+    if (made) router.replace(`/ideas/${made}` as never);
   };
 
   return (
-    <Screen scroll footer={<Button label="Save note" onPress={save} disabled={!ready} />}>
-      <NavHeader title="New note" />
+    <Screen scroll footer={<Button label={editing ? 'Save changes' : 'Save note'} onPress={save} disabled={!ready} />}>
+      <NavHeader title={editing ? 'Edit note' : 'New note'} close />
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <TextInput
           accessibilityLabel="Note title"
-          autoFocus
+          autoFocus={!editing}
           placeholder="Title"
           placeholderTextColor={colors.text3}
           value={title}
@@ -41,13 +47,12 @@ export default function NewNote() {
           multiline
           placeholder="A lyric, a sound to try, a track for reference…"
           placeholderTextColor={colors.text3}
-          value={body}
-          onChangeText={setBody}
-          maxLength={2000}
+          value={text}
+          onChangeText={setText}
+          maxLength={10000}
           textAlignVertical="top"
-          style={{ minHeight: 180, padding: 16, borderRadius: 14, backgroundColor: colors.card, fontFamily: fonts.regular, fontSize: 16, lineHeight: 23, color: colors.text }}
+          style={{ minHeight: 260, padding: 16, borderRadius: 14, backgroundColor: colors.card, fontFamily: fonts.regular, fontSize: 16, lineHeight: 23, color: colors.text }}
         />
-        <T v="muted">Saved on this phone with your other ideas.</T>
       </View>
     </Screen>
   );
