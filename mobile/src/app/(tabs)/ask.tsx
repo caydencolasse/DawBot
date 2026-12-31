@@ -4,7 +4,8 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, Sc
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dawById, dawName, images } from '../../assets';
 import { Banner, Chip, DawPill, Row, T } from '../../components/ui';
-import { askCoach, chatEnabled, type ChatTurn } from '../../data/coach';
+import { checkServer, useConnection } from '../../data/api';
+import { askCoach, type ChatTurn } from '../../data/coach';
 import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
 import { TAB_BAR_SPACE, colors, fonts } from '../../theme';
@@ -17,6 +18,8 @@ const STARTERS = ['Why do minor chords sound sad?', 'How do I make my kick punch
 export default function Ask() {
   useScheme();
   const { daw } = useStore();
+  const { state, has } = useConnection();
+  const chatEnabled = has('coach');
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,7 +55,18 @@ export default function Ask() {
         {chatEnabled ? (
           <Banner icon={Laptop} tone="neutral" body="For hands-on help inside your DAW, ask the plugin" style={{ marginHorizontal: 20, marginTop: 12, paddingVertical: 10 }} />
         ) : (
-          <Banner icon={Plug} title="Chat isn't switched on yet" body="This build isn't connected to the DAWbot server. Add EXPO_PUBLIC_DAWBOT_API_URL to turn it on." style={{ marginHorizontal: 20, marginTop: 12 }} />
+          <Banner
+            icon={Plug}
+            title={state === 'checking' ? 'Connecting' : state === 'offline' ? "Can't reach DAWbot" : "Chat isn't switched on yet"}
+            body={state === 'checking' ? 'One moment.' : state === 'offline' ? 'Check your internet connection and try again.' : 'Everything else in the app still works.'}
+            style={{ marginHorizontal: 20, marginTop: 12 }}
+          >
+            {state === 'offline' ? (
+              <Text accessibilityRole="button" onPress={() => void checkServer()} style={{ marginTop: 6, fontFamily: fonts.semibold, fontSize: 14, color: colors.coralText }}>
+                Try again
+              </Text>
+            ) : null}
+          </Banner>
         )}
         <ScrollView ref={scroll} contentContainerStyle={{ padding: 20, gap: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           {messages.length === 0 ? (

@@ -1,7 +1,6 @@
 // App-wide settings. EXPO_PUBLIC_* values come from mobile/.env (see .env.example) or the EAS build profile.
 export const PLUGIN_URL = 'https://dawbot.ai';
 
-// The DAWbot API (server/proxy.mjs in this repo, api.dawbot.ai in production). Chat stays off until it's set.
-export const API_URL = (process.env.EXPO_PUBLIC_DAWBOT_API_URL ?? '').replace(/\/+$/, '');
-// TODO(auth): replace with the signed-in user's token once accounts ship. Dev builds only.
-export const API_TOKEN = process.env.EXPO_PUBLIC_DAWBOT_TOKEN ?? '';
+// DAWbot's backend on Supabase (supabase/ in this repo). Offline the app still records, plays, saves and exports;
+// anything that needs the backend (AI, samples, backup, chat) says it can't be reached.
+export const API_URL = (process.env.EXPO_PUBLIC_DAWBOT_API_URL ?? 'https://yxjuryrzqwvfzqiogkum.supabase.co/functions/v1/dawbot').replace(/\/+$/, '');

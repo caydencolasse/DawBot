@@ -1,36 +1,65 @@
-import { router } from 'expo-router';
-import { ChevronRight, MessageCircle, Play, Sparkles, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Sparkles, X } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Banner, Button, Chip, NavHeader, Row, Screen, SectionHeader } from '../../components/ui';
+import { tapNotes, useProgress, useStopOnLeave } from '../../audio/player';
+import { KeyPicker, NumberChip, PickSheet, Problem, SongButton } from '../../components/sound';
+import { Button, Chip, NavHeader, Row, Screen, SectionHeader, T } from '../../components/ui';
+import type { ChordsData } from '../../data/persist';
+import { chordSong } from '../../music/song';
+import { keyChords, keyName, parseKey, suggestNext, voiceChords } from '../../music/theory';
+import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
-import { useScheme } from '../../scheme';
-import { savedOn } from '../../components/ideas';
 
-// Diatonic chords of F minor.
-const PADS = [
-  { roman: 'i', chord: 'Fm' }, { roman: 'ii°', chord: 'Gdim' }, { roman: 'III', chord: 'A♭' }, { roman: 'iv', chord: 'B♭m' },
-  { roman: 'v', chord: 'Cm' }, { roman: 'VI', chord: 'D♭' }, { roman: 'VII', chord: 'E♭' },
-];
+const SOUNDS = [
+  { value: 'piano', label: 'Piano' },
+  { value: 'pad', label: 'Soft pad' },
+  { value: 'pluck', label: 'Pluck' },
+] as const;
+const MAX = 16;
+const cell = { width: '23.3%', borderRadius: 14, alignItems: 'center', justifyContent: 'center' } as const;
 
 export default function ChordSketch() {
   useScheme();
-  const { addIdea } = useStore();
-  const [slots, setSlots] = useState(['i', 'VI', 'III', 'VII']);
-  const [active, setActive] = useState(0);
-  const chordFor = (r: string) => PADS.find((p) => p.roman === r)?.chord ?? r;
+  useStopOnLeave();
+  const { id, projectId, section } = useLocalSearchParams<{ id?: string; projectId?: string; section?: string }>();
+  const { ideas, projects, addIdea, updateIdea } = useStore();
+  const editing = ideas.find((i) => i.id === id);
+  const [data, setData] = useState<ChordsData>(() => {
+    if (editing?.data?.type === 'chords') return editing.data;
+    const project = projects.find((p) => p.id === projectId);
+    const key = parseKey(project?.key ?? '') ?? { root: 9, mode: 'minor' as const };
+    return { type: 'chords', ...key, bpm: Math.round(Math.max(40, Math.min(240, project?.bpm ?? 92))), sound: 'piano', slots: [] };
+  });
+  const [picking, setPicking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const change = (c: Partial<ChordsData>) => setData((d) => ({ ...d, ...c }));
+  const chords = keyChords(data.root, data.mode);
+  const song = useMemo(() => (data.slots.length ? chordSong(data) : null), [data]);
+  const at = useProgress('chords');
+  const playing = at === null ? -1 : Math.floor(at * data.slots.length);
 
-  const addPad = (roman: string) => setSlots((s) => (s.length >= 8 ? s : [...s, roman]));
-  const suggest = () => addPad('v');
-  const remove = (i: number) => setSlots((s) => s.filter((_, j) => j !== i));
+  const hear = (degree: number) => void tapNotes(voiceChords([chords[degree].pitches])[0]).catch(() => {});
+  const add = (degree: number) => {
+    if (data.slots.length >= MAX) return setProblem(`A chord loop holds up to ${MAX} bars.`);
+    setProblem(null);
+    change({ slots: [...data.slots, degree] });
+    if (at === null) hear(degree);
+  };
+  const remove = (i: number) => {
+    setProblem(null);
+    change({ slots: data.slots.filter((_, j) => j !== i) });
+  };
 
   const save = () => {
     // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
-    if (
-      addIdea({ kind: 'chords', title: 'Chord loop', meta: `${savedOn()} · ${slots.map(chordFor).join(' ')} · 92 BPM`, projectId: null })
-    )
-      router.replace('/ideas' as never);
+    if (editing) {
+      if (updateIdea(editing.id, { data })) router.back();
+      return;
+    }
+    const made = addIdea({ title: `${keyName(data.root, data.mode)} chords`, data, projectId: projectId ?? null, section });
+    if (made) router.replace(`/ideas/${made}` as never);
   };
 
   return (
@@ -38,54 +67,53 @@ export default function ChordSketch() {
       scroll
       footer={
         <Row gap={10}>
-          {/* TODO(audio): play the progression with a piano sample */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Play progression" onPress={() => setActive((a) => (a + 1) % slots.length)} style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
-            <Play size={20} color={colors.text} fill={colors.text} />
-          </Pressable>
-          <Button label="Save idea" onPress={save} style={{ flex: 1 }} />
+          <SongButton id="chords" song={song} label="progression" onError={setProblem} />
+          <Button label={editing ? 'Save changes' : 'Save idea'} onPress={save} disabled={!data.slots.length} style={{ flex: 1 }} />
         </Row>
       }
     >
-      <NavHeader title="Chord sketch" close />
+      <NavHeader title={editing?.title ?? 'Chord sketch'} close />
       <Row gap={8} style={{ paddingHorizontal: 20 }}>
-        <Chip label="F minor" on icon={ChevronRight} />
-        <Chip label="92 BPM" />
-        <Chip label="Piano" />
+        <KeyPicker root={data.root} mode={data.mode} onPick={(root, mode) => change({ root, mode })} />
+        <NumberChip title="Tempo" value={data.bpm} onChange={(bpm) => change({ bpm })} min={40} max={240} show={(v) => `${v} BPM`} tap />
+        <Chip label={SOUNDS.find((s) => s.value === data.sound)?.label ?? 'Piano'} onPress={() => setPicking(true)} />
       </Row>
+      <PickSheet open={picking} onClose={() => setPicking(false)} title="Sound" options={SOUNDS} value={data.sound} onPick={(sound) => change({ sound })} />
 
-      <SectionHeader title="Progression" right={`${slots.length} bars`} style={{ paddingHorizontal: 20, paddingTop: 24 }} />
+      <SectionHeader title="Progression" right={data.slots.length ? `${data.slots.length} ${data.slots.length === 1 ? 'bar' : 'bars'}` : undefined} style={{ paddingHorizontal: 20, paddingTop: 24 }} />
       <View style={{ paddingHorizontal: 20, paddingTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {slots.map((r, i) => {
-          const on = i === active;
+        {data.slots.map((degree, i) => {
+          const on = i === playing;
+          const c = chords[degree];
           return (
-            <Pressable key={`${r}-${i}`} accessibilityRole="button" accessibilityLabel={`Bar ${i + 1}, ${chordFor(r)}. Long press to remove`} onPress={() => setActive(i)} onLongPress={() => remove(i)} style={{ width: '23.3%', height: 76, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? colors.coral : colors.card, borderWidth: on ? 0 : 1, borderColor: colors.line }}>
-              <Text style={{ fontFamily: fonts.semibold, fontSize: 20, color: on ? colors.onCoral : colors.text }}>{chordFor(r)}</Text>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: on ? colors.onCoral : colors.text3 }}>{r}</Text>
-            </Pressable>
+            <View key={i} style={{ ...cell, height: 76, gap: 2, backgroundColor: on ? colors.coral : colors.card, borderWidth: 1, borderColor: on ? colors.coral : colors.line }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Bar ${i + 1}, ${c.name}. Hear it`} onPress={() => hear(degree)} style={{ width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.semibold, fontSize: c.name.length > 4 ? 16 : 20, color: on ? colors.onCoral : colors.text }}>{c.name}</Text>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: on ? colors.onCoral : colors.text3 }}>{c.roman}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Remove bar ${i + 1}, ${c.name}`} hitSlop={6} onPress={() => remove(i)} style={{ position: 'absolute', top: 0, right: 0, width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+                <X size={14} color={on ? colors.onCoral : colors.text3} />
+              </Pressable>
+            </View>
           );
         })}
-        {slots.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Remove last chord" onPress={() => remove(slots.length - 1)} style={{ width: '23.3%', height: 76, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.off }}>
-            <X size={20} color={colors.text3} />
-          </Pressable>
-        ) : null}
+        {data.slots.length === 0 ? <T v="small" style={{ paddingVertical: 20 }}>Tap chords below to build a loop. Each one lasts a bar.</T> : null}
       </View>
 
-      <SectionHeader title="Chords in F minor" right="Tap to add" style={{ paddingHorizontal: 20, paddingTop: 24 }} />
+      <SectionHeader title={`Chords in ${keyName(data.root, data.mode)}`} right="Tap to add" style={{ paddingHorizontal: 20, paddingTop: 24 }} />
       <View style={{ paddingHorizontal: 20, paddingTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {PADS.map((p) => (
-          <Pressable key={p.roman} accessibilityRole="button" accessibilityLabel={`Add ${p.chord}`} onPress={() => addPad(p.roman)} style={({ pressed }) => ({ width: '23.3%', height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: pressed ? colors.coralBg : colors.raised, borderWidth: 1, borderColor: colors.line })}>
-            <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: colors.text }}>{p.chord}</Text>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.text3 }}>{p.roman}</Text>
+        {chords.map((c, degree) => (
+          <Pressable key={c.roman} accessibilityRole="button" accessibilityLabel={`Add ${c.name}`} onPress={() => add(degree)} style={({ pressed }) => ({ ...cell, height: 64, gap: 2, backgroundColor: pressed ? colors.coralBg : colors.raised, borderWidth: 1, borderColor: colors.line })}>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: colors.text }}>{c.name}</Text>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.text3 }}>{c.roman}</Text>
           </Pressable>
         ))}
-        <Pressable accessibilityRole="button" accessibilityLabel="Suggest the next chord" onPress={suggest} style={{ width: '23.3%', height: 64, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.off }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Suggest the next chord" onPress={() => add(suggestNext(data.slots, data.mode))} style={{ ...cell, height: 64, gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.off }}>
           <Sparkles size={18} color={colors.coralText} strokeWidth={1.75} />
           <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.coralText }}>Suggest</Text>
         </Pressable>
       </View>
-
-      <Banner icon={MessageCircle} body="i, VI, III, VII is a classic moody loop. Try the v chord (Cm) in bar 4 for more tension" style={{ marginHorizontal: 20, marginTop: 20 }} />
+      <Problem text={problem} />
     </Screen>
   );
 }

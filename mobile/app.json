@@ -8,10 +8,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "ai.dawbot.app",
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "DAWbot listens when you hum or sing an idea so it can turn it into MIDI."
-      }
+      "config": { "usesNonExemptEncryption": false },
+      "bundleIdentifier": "ai.dawbot.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -34,7 +32,16 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "DAWbot listens when you hum or sing an idea so it can turn it into MIDI.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-sharing",
+      "expo-secure-store"
     ],
     "scheme": "dawbot",
     "backgroundColor": "#161618"

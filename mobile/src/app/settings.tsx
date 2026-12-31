@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Archive, ChevronRight, CircleQuestionMark, Laptop, RotateCcw, User, type LucideIcon } from 'lucide-react-native';
+import { Archive, ChevronRight, Cloud, CircleQuestionMark, Laptop, RotateCcw, User, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { DAWS } from '../assets';
@@ -7,6 +7,7 @@ import { Button, Card, Chip, NavHeader, Screen, T } from '../components/ui';
 import { PLUGIN_URL } from '../config';
 import { useScheme } from '../scheme';
 import { useStore } from '../store';
+import { useSync } from '../sync';
 import { colors, fonts } from '../theme';
 
 const GOALS = [5, 10, 15, 20];
@@ -24,7 +25,7 @@ function NavRow({ icon: Icon, title, value, last, onPress }: { icon: LucideIcon;
   return (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ height: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.line }}>
       <Icon size={20} color={colors.text2} strokeWidth={1.75} />
-      <T style={{ flex: 1 }}>{title}</T>
+      <T style={{ flex: 1 }} numberOfLines={1}>{title}</T>
       {value ? <T v="small">{value}</T> : null}
       {onPress ? <ChevronRight size={16} color={colors.text3} /> : null}
     </Pressable>
@@ -34,6 +35,7 @@ function NavRow({ icon: Icon, title, value, last, onPress }: { icon: LucideIcon;
 export default function Settings() {
   useScheme();
   const { name, setName, daw, setDaw, dailyMinutes, setDailyMinutes, startOver } = useStore();
+  const { on, email, startOver: leaveAccount } = useSync();
   const [draft, setDraft] = useState(name);
   const [confirming, setConfirming] = useState(false);
   const saveName = () => {
@@ -64,6 +66,10 @@ export default function Settings() {
           </View>
         </Group>
 
+        <Group title="Account">
+          <NavRow icon={Cloud} title={email ?? 'Back up your music'} value={email ? 'Signed in' : 'Off'} onPress={() => router.push('/account' as never)} last />
+        </Group>
+
         <Group title="Daily goal" padded>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {GOALS.map((g) => (
@@ -81,7 +87,7 @@ export default function Settings() {
         </Group>
 
         <Group title="Studio">
-          <NavRow icon={Laptop} title="DAWbot plugin" value="Not linked" onPress={() => Linking.openURL(PLUGIN_URL)} last />
+          <NavRow icon={Laptop} title="Your computer" value={on ? undefined : 'Not linked'} onPress={() => router.push('/computer' as never)} last />
         </Group>
 
         <Group title="App">
@@ -92,11 +98,12 @@ export default function Settings() {
         <View style={{ paddingTop: 24, gap: 8 }}>
           {confirming ? (
             <>
-              <T v="small" style={{ textAlign: 'center' }}>This erases your name, progress, ideas and projects on this phone.</T>
+              <T v="small" style={{ textAlign: 'center' }}>{`This erases your name, progress, ideas and projects on this phone.${email ? ' It signs you out first, so your backup is kept.' : ''}`}</T>
               <Button
                 label="Erase everything"
                 variant="danger"
-                onPress={() => {
+                onPress={async () => {
+                  await leaveAccount();
                   startOver();
                   router.replace('/onboarding' as never);
                 }}

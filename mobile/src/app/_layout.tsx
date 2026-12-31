@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PendingGate, StorageNotice } from '../components/StorageNotice';
 import { SchemeProvider, useScheme } from '../scheme';
 import { StoreProvider } from '../store';
+import { SyncProvider } from '../sync';
 import { colors } from '../theme';
 
 function AppStack() {
@@ -23,6 +24,7 @@ function AppStack() {
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="lesson/start" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+          <Stack.Screen name="lesson/play" options={{ gestureEnabled: false }} />
           <Stack.Screen name="lesson/complete" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="ideas/record" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="projects/new" options={{ presentation: 'modal' }} />
@@ -41,7 +43,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StoreProvider>
         <SchemeProvider>
-          <AppStack />
+          <SyncProvider>
+            <AppStack />
+          </SyncProvider>
         </SchemeProvider>
       </StoreProvider>
     </SafeAreaProvider>

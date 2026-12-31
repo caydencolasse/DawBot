@@ -370,7 +370,6 @@ export function LessonHeader({ value, streak }: { value: number; streak: number 
 
 // ---------------------------------------------------------------- music bits
 
-
 export function Piano({ highlight = [], height = 120, onKeyPress }: { highlight?: string[]; height?: number; onKeyPress?: (note: string) => void }) {
   return (
     <View accessibilityLabel={`Piano keys, ${highlight.join(', ') || 'none'} highlighted`} style={{ height, flexDirection: 'row', borderRadius: 10, overflow: 'hidden', backgroundColor: colors.piano, borderWidth: 1, borderColor: colors.pianoLine }}>
@@ -391,31 +390,10 @@ export function Piano({ highlight = [], height = 120, onKeyPress }: { highlight?
       {BLACK_KEYS.map(([k, left]) => {
         const on = highlight.includes(k);
         return (
-          <View key={k} pointerEvents="none" style={{ position: 'absolute', top: 0, left: `${left}%`, width: '8%', height: '58%', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, backgroundColor: on ? colors.coral : colors.pianoBlack, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }}>
+          <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Key ${k}`} onPress={() => onKeyPress?.(k)} style={{ position: 'absolute', top: 0, left: `${left}%`, width: '9%', height: '58%', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, backgroundColor: on ? colors.coral : colors.pianoBlack, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }}>
             {on ? <Text style={{ fontFamily: fonts.semibold, fontSize: 10, color: colors.onCoral }}>{k}</Text> : null}
-          </View>
+          </Pressable>
         );
-      })}
-    </View>
-  );
-}
-
-function seeded(seed: number) {
-  let s = seed * 9301 + 49297;
-  return () => {
-    s = (s * 9301 + 49297) % 233280;
-    return s / 233280;
-  };
-}
-
-export function Waveform({ bars = 40, seed = 3, played, height = 40, barWidth = 3, gap = 3, color = colors.coral, pump }: { bars?: number; seed?: number; played?: number; height?: number; barWidth?: number; gap?: number; color?: string; pump?: boolean }) {
-  const rand = seeded(seed);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {Array.from({ length: bars }, (_, i) => {
-        const v = pump ? 20 + (i % 8) * 10 : 20 + 80 * rand() * (0.6 + (0.4 * (i % 7)) / 7);
-        const c = played === undefined || i < played ? color : colors.off;
-        return <View key={i} style={{ width: barWidth, height: `${v}%`, borderRadius: 2, backgroundColor: c }} />;
       })}
     </View>
   );

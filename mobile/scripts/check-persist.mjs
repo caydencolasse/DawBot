@@ -17,7 +17,6 @@ import {
   keptKeyFor,
   loadState,
   localDay,
-  nextIdAfter,
   readState,
   requestTabOwnership,
   saveState,
@@ -44,6 +43,8 @@ const defaults = () => ({
   completed: ['chords-e-minor'],
   ideas: [{ id: 'i9', kind: 'hum', title: 'Hummed hook', meta: 'Today', projectId: 'p9', section: 'Hook' }],
   projects: [{ id: 'p9', name: 'Night Drive', daw: 'Ableton Live 12', bpm: 92, key: 'F minor', status: 'synced', sections: [{ name: 'Intro', sketched: true }] }],
+  changedAt: 0,
+  deleted: {},
 });
 
 // In-memory storage that records writes and can fail reads, fail writes for some keys, or corrupt stored text.
@@ -202,10 +203,49 @@ test('minutes today reset on a new day only', () => {
   assert.equal(loadState(same, defaults(), NOW).state.minutesToday, 9);
 });
 
-test('new ids continue above every saved id', () => {
-  assert.equal(nextIdAfter(defaults()), 100);
-  const state = { ...defaults(), ideas: [{ ...defaults().ideas[0], id: 'i150' }], projects: [{ ...defaults().projects[0], id: 'beat-tape-201' }] };
-  assert.equal(nextIdAfter(state), 202);
+const NOTE = { pitch: 60, start: 0.5, length: 1, velocity: 90 };
+const GRID = { kick: [0, 4], snare: [], clap: [], hat: [15], open: [], perc: [] };
+const DATA = [
+  { type: 'chords', root: 5, mode: 'minor', bpm: 92, sound: 'piano', slots: [0, 5, 2, 6] },
+  { type: 'beat', bpm: 124, swing: 12, kit: 'club', a: GRID, b: GRID },
+  { type: 'hum', file: 'i-abcdefgh12345678.m4a', seconds: 8, notes: [NOTE], bpm: 92, root: 5, mode: 'minor', grid: 0.25, snap: true },
+  { type: 'midi', prompt: 'moody bass', bpm: 120, beats: 16, sound: 'bass', notes: [NOTE] },
+  { type: 'clip', source: 'library', file: 'i-abcdefgh12345678.mp3', seconds: 3.2, credit: 'Rain by Ana' },
+  { type: 'note', text: 'a line' },
+];
+
+test('what is inside each kind of idea round-trips', () => {
+  const s = fakeStorage();
+  const ideas = DATA.map((data, n) => ({ id: `i-${n}`, kind: data.type, title: 'x', meta: '', projectId: null, data, createdAt: 5, updatedAt: 6 }));
+  const state = { ...defaults(), ideas, changedAt: 7, deleted: { gone: 8 } };
+  saveState(s, state, NOW);
+  const r = loadState(s, defaults(), NOW);
+  assert.equal(r.status.kind, 'ok');
+  assert.deepEqual(r.state, state);
+});
+
+test('an idea with broken contents is left out and the original kept', () => {
+  const broken = [
+    { ...DATA[0], slots: [9] },
+    { ...DATA[1], a: { kick: [16] } },
+    { ...DATA[2], file: '../../etc/passwd' },
+    { ...DATA[3], notes: [{ pitch: 200 }] },
+    { ...DATA[4], seconds: 'long' },
+    { type: 'mystery' },
+  ];
+  const ideas = broken.map((data, n) => ({ id: `i-${n}`, kind: data.type, title: 'x', meta: '', projectId: null, data }));
+  const s = fakeStorage({ [STORE_KEY]: envelope({ ...defaults(), ideas }) });
+  const r = loadState(s, defaults(), NOW);
+  assert.equal(r.status.kind, 'partial');
+  assert.equal(r.status.dropped, broken.length);
+  assert.deepEqual(r.state.ideas, []);
+});
+
+test('version 2 saves load unchanged', () => {
+  const { changedAt: _c, deleted: _d, ...v2 } = defaults();
+  const r = loadState(fakeStorage({ [STORE_KEY]: envelope(v2, 2) }), defaults(), NOW);
+  assert.equal(r.status.kind, 'ok');
+  assert.deepEqual(r.state, defaults());
 });
 
 test('different texts get separate copies; neither overwrites the other', () => {

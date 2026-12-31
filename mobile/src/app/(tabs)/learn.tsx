@@ -1,25 +1,25 @@
 import { router } from 'expo-router';
-import { Check, Clock, Flame, Lock, Play, Trophy, Zap } from 'lucide-react-native';
+import { Check, Flame, Lock, Play, Trophy, Zap } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { ListRow, PageTitle, ProgressBar, Row, Screen, SectionLabel, T } from '../../components/ui';
-import { PATH, UNIT, lessonStates, type LessonState, type PathNode } from '../../data/lessons';
+import { LESSONS, UNIT, lessonLabel, lessonStates, type Lesson, type LessonState } from '../../data/lessons';
 import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
 
-const STATE_LABEL: Record<LessonState, string> = { done: 'Done', current: 'Up next', locked: 'Locked', soon: 'Coming soon' };
+const STATE_LABEL: Record<LessonState, string> = { done: 'Done', current: 'Up next', locked: 'Locked' };
 
-function Lesson({ node, state, n }: { node: PathNode; state: LessonState; n: number }) {
+function LessonRow({ lesson, state }: { lesson: Lesson; state: LessonState }) {
   const open = state === 'current' || state === 'done';
-  const icon = state === 'done' ? Check : state === 'current' ? Play : state === 'soon' ? (node.review ? Trophy : Clock) : Lock;
+  const icon = state === 'done' ? Check : state === 'current' ? (lesson.review ? Trophy : Play) : Lock;
   return (
     <ListRow
       icon={icon}
       tone={state === 'current' ? 'coral' : state === 'done' ? 'dark' : 'neutral'}
       dim={!open}
-      title={node.title}
-      sub={`${node.review ? 'Unit review' : `Lesson ${n}`} · ${STATE_LABEL[state]}`}
-      onPress={open ? () => router.push('/lesson/start' as never) : undefined}
+      title={lesson.title}
+      sub={`${lessonLabel(lesson)} · ${STATE_LABEL[state]}`}
+      onPress={open ? () => router.push(`/lesson/start?id=${lesson.id}` as never) : undefined}
     />
   );
 }
@@ -28,8 +28,6 @@ export default function Learn() {
   useScheme();
   const { streak, xp, minutesToday, dailyMinutes, completed } = useStore();
   const states = lessonStates(completed);
-  // Lesson numbers skip the review, which has no number.
-  const numbers = PATH.map((_, i) => PATH.slice(0, i + 1).filter((p) => !p.review).length);
 
   return (
     <Screen scroll tabs>
@@ -64,11 +62,10 @@ export default function Learn() {
 
       <SectionLabel title={`Unit ${UNIT.number} · ${UNIT.title}`} />
       <View style={{ gap: 10 }}>
-        {PATH.map((node, i) => (
-          <Lesson key={node.id} node={node} state={states[i]} n={numbers[i]} />
+        {LESSONS.map((l, i) => (
+          <LessonRow key={l.id} lesson={l} state={states[i]} />
         ))}
       </View>
-      <T v="muted" style={{ paddingHorizontal: 24, paddingTop: 12 }}>New lessons are added regularly.</T>
     </Screen>
   );
 }

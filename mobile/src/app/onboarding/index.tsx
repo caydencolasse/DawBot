@@ -1,15 +1,18 @@
 import { Image, View } from 'react-native';
 import { images } from '../../assets';
 import { Brand, Button, Row, Screen, T } from '../../components/ui';
+import { useConnection } from '../../data/api';
 import { useScheme } from '../../scheme';
 
 export default function Welcome() {
   useScheme();
+  const { has } = useConnection();
   return (
     <Screen
       footer={
         <>
           <Button label="Get started" href="/onboarding/daw" />
+          {has('email') ? <Button label="I already have an account" variant="ghost" href="/account?from=onboarding" /> : null}
         </>
       }
     >

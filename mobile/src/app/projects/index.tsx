@@ -2,12 +2,12 @@ import { Folder, FolderOpen, Plus, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { Chip, EmptyState, IconButton, ListRow, NavHeader, PageTitle, Screen } from '../../components/ui';
-import { useStore, type Project } from '../../store';
+import { sketchedCount } from '../../components/ideas';
+import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
 
-const FILTERS = ['All', 'In progress', 'In studio', 'Finished'] as const;
-const STATUS: Record<Project['status'], string> = { synced: 'Synced', studio: 'In studio', phone: 'On phone' };
+const FILTERS = ['All', 'In progress', 'All sketched'] as const;
 
 // Every project. Opened from Home → Projects → See all.
 export default function Projects() {
@@ -18,9 +18,8 @@ export default function Projects() {
 
   const visible = projects.filter((p) => {
     if (query && !p.name.toLowerCase().includes(query.toLowerCase())) return false;
-    if (filter === 'In studio') return p.status !== 'phone';
-    if (filter === 'In progress') return p.sections.some((s) => !s.sketched);
-    if (filter === 'Finished') return p.sections.every((s) => s.sketched);
+    if (filter === 'In progress') return sketchedCount(p, ideas) < p.sections.length;
+    if (filter === 'All sketched') return sketchedCount(p, ideas) === p.sections.length;
     return true;
   });
 
@@ -39,21 +38,20 @@ export default function Projects() {
       </ScrollView>
       <View style={{ gap: 10 }}>
         {visible.map((p) => {
-          const done = p.sections.filter((s) => s.sketched).length;
+          const done = sketchedCount(p, ideas);
           const count = ideas.filter((i) => i.projectId === p.id).length;
           return (
             <ListRow
               key={p.id}
               icon={Folder}
-              tone={p.status === 'phone' ? 'neutral' : 'coral'}
+              tone="neutral"
               title={p.name}
-              badge={STATUS[p.status]}
               sub={`${p.bpm} BPM · ${p.key} · ${done} of ${p.sections.length} sections · ${count} ${count === 1 ? 'idea' : 'ideas'}`}
               href={`/projects/${p.id}`}
             />
           );
         })}
-        {visible.length === 0 ? <EmptyState icon={FolderOpen} title="No projects match" body="Try another filter or search" /> : null}
+        {visible.length === 0 ? <EmptyState icon={FolderOpen} title={projects.length ? 'No projects match' : 'No projects yet'} body={projects.length ? 'Try another filter or search' : 'Tap + to plan your first song'} /> : null}
       </View>
     </Screen>
   );

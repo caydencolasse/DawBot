@@ -5,13 +5,42 @@
 export const DAW_IDS = ['ableton', 'logic', 'fl', 'protools', 'studiopro', 'cubase', 'garageband', 'unsure'] as const;
 export const LEVELS = ['new', 'starting', 'tracks', 'releasing'] as const;
 export const TOPICS = ['beats', 'chords', 'vocals', 'sound', 'mixing', 'arrangement', 'theory', 'daw'] as const;
-export const IDEA_KINDS = ['hum', 'chords', 'beat', 'note'] as const;
+export const IDEA_KINDS = ['hum', 'chords', 'beat', 'note', 'clip', 'midi'] as const;
 export const PROJECT_STATUSES = ['synced', 'phone', 'studio'] as const;
 
 export type DawId = (typeof DAW_IDS)[number];
 export type Level = (typeof LEVELS)[number];
 export type Topic = (typeof TOPICS)[number];
 export type IdeaKind = (typeof IDEA_KINDS)[number];
+
+export const MODES = ['major', 'minor'] as const;
+export const SOUNDS = ['piano', 'pad', 'pluck', 'bass', 'club', '808'] as const; // the last two are drum kits
+export const DRUM_ROW_IDS = ['kick', 'snare', 'clap', 'hat', 'open', 'perc'] as const;
+export const CLIP_SOURCES = ['music', 'sound', 'library', 'youtube'] as const;
+export type Mode = (typeof MODES)[number];
+export type Sound = (typeof SOUNDS)[number];
+export type DrumRow = (typeof DRUM_ROW_IDS)[number];
+export type ClipSource = (typeof CLIP_SOURCES)[number];
+
+export type Note = { pitch: number; start: number; length: number; velocity: number }; // MIDI pitch; start and length in beats
+export type Pattern = Record<DrumRow, number[]>; // which of the 16 steps play
+export type ChordsData = { type: 'chords'; root: number; mode: Mode; bpm: number; sound: Sound; slots: number[] }; // slots: 0-6, the chord on that step of the key, one per bar
+export type BeatData = { type: 'beat'; bpm: number; swing: number; kit: Sound; a: Pattern; b: Pattern };
+export type HumData = {
+  type: 'hum';
+  file: string; // the recording itself
+  seconds: number;
+  notes: Note[]; // as sung: start and length in SECONDS. humNotes() lines them up to beats.
+  bpm: number;
+  root: number;
+  mode: Mode;
+  grid: number; // in beats; 0 leaves the timing as sung
+  snap: boolean;
+};
+export type MidiData = { type: 'midi'; prompt: string; bpm: number; beats: number; sound: Sound; notes: Note[] };
+export type ClipData = { type: 'clip'; source: ClipSource; file: string; seconds: number; bpm?: number; prompt?: string; credit?: string; parts?: boolean };
+export type NoteData = { type: 'note'; text: string };
+export type IdeaData = ChordsData | BeatData | HumData | MidiData | ClipData | NoteData;
 
 export type Idea = {
   id: string;
@@ -20,6 +49,9 @@ export type Idea = {
   meta: string;
   projectId: string | null;
   section?: string;
+  data?: IdeaData; // missing on ideas saved before version 3, which kept only their description
+  createdAt?: number; // milliseconds
+  updatedAt?: number;
 };
 
 export type Project = {
@@ -30,6 +62,8 @@ export type Project = {
   key: string;
   status: (typeof PROJECT_STATUSES)[number];
   sections: { name: string; sketched: boolean }[];
+  createdAt?: number;
+  updatedAt?: number;
 };
 
 export type State = {
@@ -47,11 +81,13 @@ export type State = {
   completed: string[]; // ids of finished lessons
   ideas: Idea[];
   projects: Project[];
+  changedAt: number; // when the name or a choice (DAW, level, topics, goal) last changed, for syncing
+  deleted: Record<string, number>; // ids of deleted ideas and projects, and when, so a sync doesn't bring them back
 };
 
 export const STORE_KEY = 'dawbot.store';
 export const KEPT_PREFIX = 'dawbot.store.kept.';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // The subset of the Web Storage API we use; globalThis.localStorage on device (expo-sqlite) and web.
 export type KeyValueStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -84,6 +120,8 @@ const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     const { streak: _streak, xp: _xp, minutesToday: _minutes, ...rest } = state;
     return { ...rest, ideas: keep(state.ideas, SAMPLE_IDEA_IDS), projects: keep(state.projects, SAMPLE_PROJECT_IDS) };
   },
+  // 2 → 3: only adds fields (what's inside an idea, times, deletions). Missing ones take defaults.
+  2: (state) => state,
 };
 
 export const localDay = (now: Date) =>
@@ -93,27 +131,76 @@ export const dayBefore = (now: Date) => localDay(new Date(now.getFullYear(), now
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+// A streak survives only while the last lesson was today or yesterday.
+export const settleStreak = (s: State, now: Date): State =>
+  s.streak > 0 && s.lastActiveDay !== localDay(now) && s.lastActiveDay !== dayBefore(now) ? { ...s, streak: 0 } : s;
+
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => isStr(v) && (list as readonly string[]).includes(v);
 
+const within = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
+const isStep = (v: unknown, max: number) => within(v, 0, max) && Number.isInteger(v);
+const isTempo = (v: unknown): v is number => within(v, 20, 300);
+const isNote = (v: unknown): v is Note =>
+  isObj(v) && isStep(v.pitch, 127) && within(v.start, 0, 1e5) && within(v.length, 0, 1e5) && within(v.velocity, 1, 127);
+const isNotes = (v: unknown): v is Note[] => Array.isArray(v) && v.length <= 5000 && v.every(isNote);
+const isPattern = (v: unknown): v is Pattern =>
+  isObj(v) && DRUM_ROW_IDS.every((row) => Array.isArray(v[row]) && (v[row] as unknown[]).every((x) => isStep(x, 15)));
+const optional = (v: unknown, ok: (x: unknown) => boolean) => v === undefined || ok(v);
+
+// Recordings and sounds are files next to the save, named after their idea. The server takes the same names.
+export const isFileName = (v: unknown): v is string => isStr(v) && /^[a-z0-9-]{8,64}\.(wav|mp3|m4a|webm)$/.test(v);
+
+export function isIdeaData(v: unknown): v is IdeaData {
+  if (!isObj(v)) return false;
+  const key = isStep(v.root, 11) && oneOf(MODES, v.mode);
+  switch (v.type) {
+    case 'chords':
+      return key && isTempo(v.bpm) && oneOf(SOUNDS, v.sound) && Array.isArray(v.slots) && v.slots.length <= 16 && v.slots.every((x) => isStep(x, 6));
+    case 'beat':
+      return isTempo(v.bpm) && within(v.swing, 0, 100) && oneOf(SOUNDS, v.kit) && isPattern(v.a) && isPattern(v.b);
+    case 'hum':
+      return key && isTempo(v.bpm) && isFileName(v.file) && isCount(v.seconds) && isNotes(v.notes) && within(v.grid, 0, 4) && typeof v.snap === 'boolean';
+    case 'midi':
+      return isTempo(v.bpm) && isStr(v.prompt) && within(v.beats, 1, 256) && oneOf(SOUNDS, v.sound) && isNotes(v.notes);
+    case 'clip':
+      return oneOf(CLIP_SOURCES, v.source) && isFileName(v.file) && isCount(v.seconds) && optional(v.bpm, isTempo) && optional(v.prompt, isStr) && optional(v.credit, isStr) && optional(v.parts, (x) => typeof x === 'boolean');
+    case 'note':
+      return isStr(v.text);
+    default:
+      return false;
+  }
+}
+
 function toIdea(v: unknown): Idea | null {
   if (!isObj(v)) return null;
-  const { id, kind, title, meta, projectId, section } = v;
+  const { id, kind, title, meta, projectId, section, data, createdAt, updatedAt } = v;
   if (!isStr(id) || !oneOf(IDEA_KINDS, kind) || !isStr(title) || !isStr(meta)) return null;
   if (projectId !== null && !isStr(projectId)) return null;
   if (section !== undefined && !isStr(section)) return null;
-  return section === undefined ? { id, kind, title, meta, projectId } : { id, kind, title, meta, projectId, section };
+  if (data !== undefined && !(isIdeaData(data) && data.type === kind)) return null;
+  if ((createdAt !== undefined && !isCount(createdAt)) || (updatedAt !== undefined && !isCount(updatedAt))) return null;
+  const idea: Idea = { id, kind, title, meta, projectId };
+  if (section !== undefined) idea.section = section;
+  if (data !== undefined) idea.data = data as IdeaData;
+  if (createdAt !== undefined) idea.createdAt = createdAt;
+  if (updatedAt !== undefined) idea.updatedAt = updatedAt;
+  return idea;
 }
 
 function toProject(v: unknown): Project | null {
   if (!isObj(v)) return null;
-  const { id, name, daw, bpm, key, status, sections } = v;
+  const { id, name, daw, bpm, key, status, sections, createdAt, updatedAt } = v;
   if (!isStr(id) || !isStr(name) || !isStr(daw) || !isCount(bpm) || !isStr(key) || !oneOf(PROJECT_STATUSES, status)) return null;
   if (!Array.isArray(sections) || !sections.every((s) => isObj(s) && isStr(s.name) && typeof s.sketched === 'boolean')) return null;
-  return { id, name, daw, bpm, key, status, sections: sections.map((s) => ({ name: s.name as string, sketched: s.sketched as boolean })) };
+  if ((createdAt !== undefined && !isCount(createdAt)) || (updatedAt !== undefined && !isCount(updatedAt))) return null;
+  const project: Project = { id, name, daw, bpm, key, status, sections: sections.map((s) => ({ name: s.name as string, sketched: s.sketched as boolean })) };
+  if (createdAt !== undefined) project.createdAt = createdAt;
+  if (updatedAt !== undefined) project.updatedAt = updatedAt;
+  return project;
 }
 
 // Keeps valid items with unique ids; counts everything left out.
@@ -185,6 +272,8 @@ export function restoreState(v: Obj, defaults: State): { state: State; dropped: 
       completed,
       ideas: toList(v.ideas, toIdea, defaults.ideas, drop),
       projects: toList(v.projects, toProject, defaults.projects, drop),
+      changedAt: pick(v.changedAt, isCount, defaults.changedAt),
+      deleted: pick(v.deleted, (x): x is Record<string, number> => isObj(x) && Object.values(x).every(isCount), defaults.deleted),
     },
     dropped,
   };
@@ -264,8 +353,7 @@ export function readState(storage: KeyValueStorage | undefined, defaults: State,
   let state = restored.state;
   // Minutes practised only count for the day they were saved on.
   if (readable && isObj(envelope) && envelope.day !== localDay(now)) state = { ...state, minutesToday: 0 };
-  // A streak survives only while the last lesson was today or yesterday.
-  if (state.streak > 0 && state.lastActiveDay !== localDay(now) && state.lastActiveDay !== dayBefore(now)) state = { ...state, streak: 0 };
+  state = settleStreak(state, now);
 
   if (readable && restored.dropped === 0) return { state, status: { kind: 'ok' }, raw, recover: null };
   return { state, status: { kind: 'ok' }, raw, recover: { raw, readable, dropped: restored.dropped } };
@@ -398,20 +486,6 @@ export function saveState(storage: KeyValueStorage | undefined, state: State, no
   } catch {
     return false;
   }
-}
-
-// New ids continue above every saved "i<n>" idea id and "<slug>-<n>" project id, so a reload never reuses one.
-export function nextIdAfter(state: State, floor = 100): number {
-  let max = floor - 1;
-  for (const { id } of state.ideas) {
-    const m = /^i(\d+)$/.exec(id);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  for (const { id } of state.projects) {
-    const m = /-(\d+)$/.exec(id);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return max + 1;
 }
 
 // ---- Kept copies, read-only. Nothing here writes, so it needs no tab lock.

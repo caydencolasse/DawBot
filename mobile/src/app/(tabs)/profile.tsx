@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { BookOpen, Check, ChevronRight, Flame, Laptop, Mic, Moon, Settings, Smartphone, Sun, Trophy, Zap, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, Check, ChevronRight, Cloud, Flame, Laptop, Mic, Moon, Settings, Smartphone, Sun, Trophy, Zap, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { dawById } from '../../assets';
@@ -8,6 +8,7 @@ import { PLUGIN_URL } from '../../config';
 import { useStore, type Appearance } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
+import { useSync } from '../../sync';
 
 function Group({ children }: { children: ReactNode }) {
   return <View style={{ marginHorizontal: 20, borderRadius: 18, backgroundColor: colors.card, overflow: 'hidden' }}>{children}</View>;
@@ -50,6 +51,7 @@ const THEMES: { id: Appearance; title: string; icon: LucideIcon }[] = [
 export default function Profile() {
   useScheme();
   const { name, daw, streak, bestStreak, xp, completed, ideas, projects, appearance, setAppearance } = useStore();
+  const { email } = useSync();
   const earned = [completed.length >= 1, bestStreak >= 3, bestStreak >= 7, ideas.length >= 1, projects.length >= 1, xp >= 100].filter(Boolean).length;
   return (
     <Screen scroll tabs>
@@ -86,6 +88,7 @@ export default function Profile() {
       <SectionLabel title="Studio" />
       <Group>
         <Row icon={Laptop} title="DAWbot plugin" value="Not linked" onPress={() => Linking.openURL(PLUGIN_URL)} />
+        <Row icon={Cloud} title="Backup" value={email ? 'On' : 'Off'} href="/account" />
         <Row icon={Settings} title="Settings" href="/settings" last />
       </Group>
 

@@ -1,51 +1,63 @@
-import { router } from 'expo-router';
-import { Check, ChevronRight, Download, Ellipsis, Play } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Button, Card, IconButton, NavHeader, Pill, Row, Screen, SectionHeader, T, Toggle, Waveform } from '../../components/ui';
-import { savedOn } from '../../components/ideas';
-import { useStore } from '../../store';
-import { colors, fonts } from '../../theme';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Check, MicOff } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { playFile, useProgress, useStopOnLeave } from '../../audio/player';
+import { KeyPicker, NumberChip, PianoRoll, PlayButton, Problem, Segments, SongButton, SoundShape } from '../../components/sound';
+import { Button, EmptyState, NavHeader, Pill, Row, Screen, SectionHeader, T, Toggle } from '../../components/ui';
+import { humData } from '../../data/hum';
+import type { HumData } from '../../data/persist';
+import { humNotes, ideaSong } from '../../music/song';
 import { useScheme } from '../../scheme';
+import { useStore } from '../../store';
 
-// [start in 16ths, length in 16ths, pitch row 0..10]
-const NOTES: [number, number, number][] = [
-  [0, 1.5, 5], [1.5, 0.5, 6], [2, 1, 8], [3, 1, 6], [4, 1.5, 5], [5.5, 0.5, 3], [6, 2, 5],
-  [8, 1.5, 5], [9.5, 0.5, 6], [10, 1, 8], [11, 1, 10], [12, 2, 8], [14, 1, 6], [15, 1, 5],
-];
-const ROWS = 11;
-const ROW_H = 16;
-const QUANTIZE = ['Off', '1/8', '1/16', '1/32'];
+const GRIDS = [
+  { value: 0, label: 'Off' },
+  { value: 0.5, label: '1/8' },
+  { value: 0.25, label: '1/16' },
+  { value: 0.125, label: '1/32' },
+] as const;
 
-function PianoRoll() {
-  return (
-    <View accessibilityLabel="Piano roll of the hummed melody, 14 notes" style={{ height: ROWS * ROW_H, borderRadius: 12, backgroundColor: colors.sheet, overflow: 'hidden' }}>
-      {Array.from({ length: ROWS }, (_, r) => (
-        <View key={r} style={{ position: 'absolute', left: 0, right: 0, top: r * ROW_H, height: ROW_H, backgroundColor: [1, 3, 6, 8, 10].includes(r) ? colors.card : colors.sheet }} />
-      ))}
-      {[1, 2, 3].map((b) => (
-        <View key={b} style={{ position: 'absolute', top: 0, bottom: 0, left: `${b * 25}%`, width: 1, backgroundColor: colors.line }} />
-      ))}
-      {NOTES.map(([start, len, pitch], i) => (
-        <View key={i} style={{ position: 'absolute', left: `${(start / 16) * 100}%`, width: `${(len / 16) * 100 - 0.6}%`, top: (10 - pitch) * ROW_H + 2, height: ROW_H - 4, borderRadius: 3, backgroundColor: colors.coral }} />
-      ))}
-      <View style={{ position: 'absolute', top: 0, bottom: 0, left: '37%', width: 2, backgroundColor: colors.text }} />
-    </View>
-  );
-}
-
+// The notes found in a recording, and how they line up. The recording is already saved.
 export default function HumResult() {
   useScheme();
-  const { addIdea } = useStore();
-  const [quantize, setQuantize] = useState('1/16');
-  const [snap, setSnap] = useState(true);
+  useStopOnLeave();
+  const { id, fresh, why } = useLocalSearchParams<{ id: string; fresh?: string; why?: string }>();
+  const { ideas, updateIdea } = useStore();
+  const idea = ideas.find((i) => i.id === id);
+  const [data, setData] = useState<HumData | null>(idea?.data?.type === 'hum' ? idea.data : null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(why ?? null);
+  const song = useMemo(() => data && ideaSong(data), [data]);
+  const notes = useMemo(() => (data ? humNotes(data) : []), [data]);
+  const heard = useProgress('recording');
+  const at = useProgress('hum');
 
+  if (!idea || !data)
+    return (
+      <Screen>
+        <NavHeader />
+        <EmptyState icon={MicOff} title="Recording not found" body="It may have been deleted." style={{ marginTop: 24 }} />
+      </Screen>
+    );
+  const change = (c: Partial<HumData>) => setData((d) => d && { ...d, ...c });
+
+  const find = async () => {
+    setBusy(true);
+    setProblem(null);
+    const r = await humData(data.file, data.seconds, null);
+    setBusy(false);
+    setProblem(r.problem);
+    if (r.data.notes.length) {
+      setData(r.data);
+      updateIdea(idea.id, { data: r.data, title: idea.title === 'Recording' ? 'Hummed melody' : idea.title });
+    }
+  };
   const save = () => {
     // Refused while DAWbot is read-only; stay here so nothing looks saved when it isn't.
-    if (
-      addIdea({ kind: 'hum', title: 'Hummed melody', meta: `${savedOn()} · 0:14`, projectId: null })
-    )
-      router.replace('/ideas' as never);
+    if (!updateIdea(idea.id, { data })) return;
+    if (fresh) router.replace(`/ideas/${idea.id}` as never);
+    else router.back();
   };
 
   return (
@@ -53,61 +65,50 @@ export default function HumResult() {
       scroll
       footer={
         <Row gap={10}>
-          {/* TODO(export): write a .mid file and open the share sheet */}
-          <Button label=".mid" variant="secondary" icon={Download} style={{ width: 120 }} />
-          <Button label="Save idea" onPress={save} style={{ flex: 1 }} />
+          <SongButton id="hum" song={song} label="notes" onError={setProblem} />
+          <Button label="Save" onPress={save} style={{ flex: 1 }} />
         </Row>
       }
     >
-      <NavHeader title="Hummed hook" right={<IconButton icon={Ellipsis} label="More options" />} />
+      <NavHeader title={idea.title} close={!!fresh} />
       <Row style={{ paddingHorizontal: 20 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Play" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.coral, alignItems: 'center', justifyContent: 'center' }}>
-          <Play size={18} color={colors.onCoral} fill={colors.onCoral} />
-        </Pressable>
+        <PlayButton id="recording" play={() => playFile('recording', data.file)} label="recording" size={44} round onError={setProblem} />
         <View style={{ flex: 1 }}>
-          <Waveform bars={40} seed={2} played={15} height={32} />
+          <SoundShape file={data.file} at={heard} height={32} />
         </View>
-        <T v="muted">0:14</T>
+        <T v="muted">{Math.round(data.seconds)} s</T>
       </Row>
+      <Problem text={problem} />
 
-      <Row style={{ paddingHorizontal: 20, paddingTop: 20, justifyContent: 'space-between' }}>
-        <T v="section">MIDI</T>
-        <Pill label="14 notes found" tone="green" icon={Check} />
-      </Row>
-      <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
-        <PianoRoll />
-      </View>
-
-      <Row gap={10} style={{ paddingHorizontal: 20, paddingTop: 16 }}>
-        {[
-          ['Key', 'F minor'],
-          ['Tempo', '92 BPM'],
-        ].map(([label, value]) => (
-          <Card key={label} onPress={() => {}} style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 12 }}>
-            <T v="muted">{label}</T>
-            <Row style={{ justifyContent: 'space-between', marginTop: 2 }}>
-              <T v="bodyStrong" style={{ fontSize: 16 }}>{value}</T>
-              <ChevronRight size={16} color={colors.text3} />
-            </Row>
-          </Card>
-        ))}
-      </Row>
-
-      <SectionHeader title="Quantize" style={{ paddingHorizontal: 20, paddingTop: 16 }} />
-      <View style={{ marginHorizontal: 20, marginTop: 8, flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: colors.card }}>
-        {QUANTIZE.map((v) => {
-          const on = v === quantize;
-          return (
-            <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setQuantize(v)} style={{ flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.raised : 'transparent' }}>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: on ? colors.text : colors.text2 }}>{v}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Row style={{ paddingHorizontal: 20, paddingTop: 12, height: 60, justifyContent: 'space-between' }}>
-        <T>Snap to the key</T>
-        <Toggle value={snap} onChange={setSnap} label="Snap to the key" />
-      </Row>
+      {notes.length ? (
+        <>
+          <Row style={{ paddingHorizontal: 20, paddingTop: 24, justifyContent: 'space-between' }}>
+            <T v="section">MIDI</T>
+            <Pill label={`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`} tone="green" icon={Check} />
+          </Row>
+          <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+            <PianoRoll notes={notes} beats={song?.beats ?? 4} at={at} />
+          </View>
+          <Row gap={8} style={{ paddingHorizontal: 20, paddingTop: 16 }}>
+            <KeyPicker root={data.root} mode={data.mode} onPick={(root, mode) => change({ root, mode })} />
+            <NumberChip title="Tempo" value={data.bpm} onChange={(bpm) => change({ bpm })} min={40} max={240} show={(v) => `${v} BPM`} tap on />
+          </Row>
+          <T v="muted" style={{ paddingHorizontal: 20, paddingTop: 8 }}>Key and tempo are DAWbot&apos;s best guess. Change them if they feel off.</T>
+          <SectionHeader title="Line up to the beat" style={{ paddingHorizontal: 20, paddingTop: 24 }} />
+          <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
+            <Segments options={GRIDS} value={(GRIDS.find((g) => g.value === data.grid) ?? GRIDS[2]).value} onChange={(grid) => change({ grid })} />
+          </View>
+          <Row style={{ paddingHorizontal: 20, height: 60, justifyContent: 'space-between' }}>
+            <T>Snap to the key</T>
+            <Toggle value={data.snap} onChange={(snap) => change({ snap })} label="Snap to the key" />
+          </Row>
+        </>
+      ) : (
+        <View style={{ paddingHorizontal: 20, paddingTop: 24, gap: 12 }}>
+          <T v="small">Your recording is saved. DAWbot can look for the notes whenever you are online.</T>
+          {busy ? <ActivityIndicator /> : <Button label="Find the notes" variant="secondary" onPress={() => void find()} />}
+        </View>
+      )}
     </Screen>
   );
 }
