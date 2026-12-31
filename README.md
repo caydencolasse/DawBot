@@ -95,22 +95,24 @@ Validate the AU for Logic: `auval -v aufx Dbt1 Dwbt`
 - OpenAI keys are neither loaded nor saved by the Helper. Existing OpenAI keys in an old `config.json` are ignored; clicking Save with OpenAI selected clears that legacy field. Claude development keys and DAWbot tokens still use plaintext local configuration.
 - Workspace data is saved per plugin instance in the DAW session. It is not a cross-session account or cloud library. See the native UI section below for limits.
 
-## OpenAI Responses proxy (development server)
+## DAWbot server
 
-Node 18+; no npm dependencies. Configure `OPENAI_API_KEY` in the **server environment or secret manager**, using a key from the project that owns vector store `vs_6afb8de47e788191b4de19291ee3d6ea`. Configure `DAWBOT_DEV_TOKENS` with your own nonempty random token (comma-separated for multiple users). Do not commit either secret or put an OpenAI key in the Helper, browser code, or a public environment variable.
+One Node 22.13+ program in `server/` (no npm dependencies) serves both the phone app and the plugin. Setup, settings, hosting and costs are in [server/README.md](server/README.md). The rest of this section covers the plugin's chat route.
+
+Configure `OPENAI_API_KEY` in the **server environment or secret manager**, using a key from the project that owns vector store `vs_6afb8de47e788191b4de19291ee3d6ea`. Configure `DAWBOT_DEV_TOKENS` with your own nonempty random token (comma-separated for multiple users). Do not commit either secret or put an OpenAI key in the Helper, the phone app, browser code, or a public environment variable.
 
 ```bash
 # After configuring OPENAI_API_KEY and DAWBOT_DEV_TOKENS securely:
 node server/proxy.mjs
 ```
 
-The dev proxy listens on `127.0.0.1:8787`. In Helper choose **OpenAI**, set **Base URL** to `http://localhost:8787`, and enter the matching **DAWbot token**. Remote servers must use HTTPS. Helper config lives at `~/Library/Application Support/DawBot/config.json` on macOS or `%APPDATA%\DawBot\config.json` on Windows. The OpenAI model is server-owned (`OPENAI_MODEL`, default `gpt-5`); the Helper's model/key fields are disabled for OpenAI.
+The server listens on `127.0.0.1:8787` unless `HOST` says otherwise. In Helper choose **OpenAI**, set **Base URL** to `http://localhost:8787`, and enter the matching **DAWbot token**. Remote servers must use HTTPS. Helper config lives at `~/Library/Application Support/DawBot/config.json` on macOS or `%APPDATA%\DawBot\config.json` on Windows. The OpenAI model is server-owned (`OPENAI_MODEL`, default `gpt-5`); the Helper's model/key fields are disabled for OpenAI.
 
 Each question carries the Settings DAW/version string, conversation history, session preferences and optional screenshot. The first Responses call forces `file_search` against the existing store. Instructions prioritize the matching DAW/version manual and require `needs_web` if it cannot answer. A second call forces `web_search` only when the first answer needs it or has no file citations. Each call uses `store: false`. Source labels come from API annotations, not model-invented filenames. Web answers are labelled and have source URLs; an answer without verifiable sources is withheld. Existing steps/MIDI remain supported. No new uploads or vector-store metadata changes are made.
 
 Manual/version matching and answer sufficiency are model judgments, not metadata filters: existing store metadata is unknown. Inspect the cited filename, especially when versions differ. This minimal route does not combine manual and web passages in one answer: a fallback answer is explicitly web-sourced. The local attachment picker remains local-only.
 
-This remains a development proxy. Production deployment needs your existing HTTPS/authentication/rate-limit and billing infrastructure; the new coach endpoint does not implement a credit ledger. The old `/v1/chat/completions` proxy path is replaced by `/v1/coach`. Claude's `/v1/messages` path remains available.
+The plugin's routes still use shared development tokens with no credit ledger, so don't give those tokens to customers. The phone app's routes have their own accounts and daily limits. The old `/v1/chat/completions` proxy path is replaced by `/v1/coach`. Claude's `/v1/messages` path remains available.
 
 ### Integration checks
 
@@ -137,7 +139,7 @@ The plugin now implements the [approved Figma direction](https://www.figma.com/d
 
 Save the DAW session to keep the workspace. Up to 20 projects and 20 answers per project are supported, with a shared 1 MiB project budget and a 20,000-character limit per saved answer. Chat persistence keeps the latest 20 messages (up to 8,000 characters each); up to 20 recent conversations are retained, trimming the oldest persisted history to keep host state below 4 MiB. Disabling history excludes unsaved chats and drafts from future DAW saves; explicitly saved project answers remain. Existing DAW backups are unchanged.
 
-**References are local only in this increment.** The + button accepts up to four supported files, each at most 50 MB. Only typed text is sent by the composer; file contents are not uploaded or analyzed. References clear on New chat, history clearing or session restore and are not persisted. Audio analysis, a content CMS, account/billing flows and mobile/cloud sync remain separate work. There is no mobile teaser in the UI.
+**References are local only in this increment.** The + button accepts up to four supported files, each at most 50 MB. Only typed text is sent by the composer; file contents are not uploaded or analyzed. References clear on New chat, history clearing or session restore and are not persisted. Audio analysis, a content CMS, billing and syncing the plugin with the phone app remain separate work. There is no mobile teaser in the UI.
 
 ### Native regression checks
 

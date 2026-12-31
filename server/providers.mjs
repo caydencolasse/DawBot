@@ -238,6 +238,8 @@ export function createProviders({ env = process.env, fetchImpl = fetch, coach } 
           printed = await run(ytdlp, [
             '--no-config', '--no-playlist', '--no-progress', '--no-cache-dir', '-f', 'bestaudio/best',
             '--match-filters', `!is_live & duration<=${YOUTUBE_MAX_SECONDS}`, '--max-filesize', `${MAX_IMPORT}`,
+            // YouTube needs a JavaScript runtime to hand over audio; this server's own Node does it.
+            '--js-runtimes', `node:${process.execPath}`,
             '--ffmpeg-location', ffmpeg, '--socket-timeout', '20', '--retries', '2',
             '--print', 'after_move:%(.{title,uploader,duration})j', '-o', path.join(dir, 'audio.%(ext)s'),
             '--', `https://www.youtube.com/watch?v=${id}`,

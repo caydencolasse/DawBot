@@ -1,11 +1,10 @@
 # DAWbot mobile (Expo / React Native)
 
 The phone half of dawbot: **learn and sketch on the go**. The plugin (`../Source`) is the AI agent
-inside the DAW; this app teaches with short lessons, captures ideas, and hands projects over to
-the plugin ("Send to studio").
+inside the DAW; this app teaches with short lessons, captures ideas (humming, chords, beats, AI loops, samples), and exports MIDI and audio for any DAW.
 
 Built with Expo SDK 58, Expo Router, TypeScript, `lucide-react-native` icons, and Inter / DM Sans fonts.
-Screens match the design canvas "DAWbot mobile app — screens" one for one.
+The look follows the design canvas "DAWbot mobile app — screens".
 
 ## Run it
 
@@ -16,12 +15,19 @@ npx expo start          # press i (iOS simulator), a (Android) or scan the QR co
 npm run web             # or try it in a browser
 ```
 
+AI, humming to MIDI, samples, chat and backup need the DAWbot server. Start it ([../server/README.md](../server/README.md)),
+copy `.env.example` to `.env`, put the server's address in it and restart Expo. Without a server the app says what isn't
+connected; lessons, chords, beats, notes, projects and exports work on the phone alone.
+
 Checks:
 
 ```bash
 npm run typecheck       # tsc --noEmit
 npm run lint            # expo lint
-npm run test:data       # lesson chords match the piano keys they light up
+npm run test            # all of the tests below
+npm run test:data       # every lesson exercise has a playable, correct answer
+npm run test:music      # notes, MIDI files, the built-in instruments and zip files
+npm run test:sync       # merging changes from two phones
 npm run test:persist    # saving and restoring, with synthetic broken, newer-version and failing storage
 ```
 
@@ -35,22 +41,29 @@ npm run test:persist    # saving and restoring, with synthetic broken, newer-ver
 | Home (tab) | `/home` | `src/app/(tabs)/home.tsx`: studio status, continue learning, capture, recent ideas, projects |
 | Learn (tab) | `/learn` | `src/app/(tabs)/learn.tsx`: daily goal and the unit's lessons as a list |
 | Lesson start sheet | `/lesson/start` | transparent modal |
-| Lessons: build the chord · ear training · put steps in order | `/lesson/chord`, `/listen`, `/order` | with right / wrong result trays |
-| Lesson complete | `/lesson/complete` | awards XP, offers "Send to studio" |
+| Lesson player | `/lesson/play?id=` | teaching cards, multiple choice, ear training, piano and step-ordering; a wrong answer comes back at the end |
+| Lesson complete | `/lesson/complete` | XP, answers right first time and time spent |
 | Streak & achievements | `/streak` | computed from real progress |
-| All ideas (from Home) | `/ideas` | `src/app/ideas/index.tsx` |
-| Chord sketch · beat sketch · text note | `/ideas/chords`, `/beat`, `/note` | Hum (`/ideas/record`, `/hum`) is built but not linked until recording ships |
-| All projects (from Home) · project detail · new project | `/projects`, `/projects/[id]`, `/projects/new` | |
-| DAWbot chat (tab) | `/ask` | calls `POST /v1/coach` (`src/data/coach.ts`); off until `EXPO_PUBLIC_DAWBOT_API_URL` is set |
+| All ideas · one idea | `/ideas`, `/ideas/[id]` | play, rename, place in a project, share as MIDI or audio |
+| Hum | `/ideas/record`, `/ideas/hum` | records up to 60 s, then shows the notes the server found |
+| Chord sketch · beat sketch · text note | `/ideas/chords`, `/beat`, `/note` | played by the instruments in `src/audio` |
+| Create with AI | `/create` | audio loops, sounds and MIDI |
+| Find a sample | `/samples` | free library (Openverse), or a YouTube link when the server allows it |
+| All projects (from Home) · project detail · new project | `/projects`, `/projects/[id]`, `/projects/new` | song map, and one zip with a folder per section |
+| DAWbot chat (tab) | `/ask` | calls `POST /v1/coach` (`src/data/coach.ts`); asks the server's coach |
+| Account | `/account` | email-code sign-in, backup, sign out, delete account |
 | Profile (tab) · settings | `/profile`, `/settings` | Profile → Appearance switches Automatic, Light or Dark |
 
 ## Project layout
 
 ```
 src/app/            routes (Expo Router); _layout.tsx loads fonts and the store
-src/components/     ui.tsx (page titles, section labels, list rows, buttons, chips, piano, waveform), TabBar.tsx (floating tab bar), lesson.tsx, ideas.tsx
+src/components/     ui.tsx (page titles, section labels, list rows, buttons, chips, piano), sound.tsx (play buttons, piano roll, pickers), TabBar.tsx, lesson.tsx, ideas.tsx
+src/audio/          the built-in instruments and playback
+src/music/          theory, songs, MIDI and zip files (no React; tested in Node)
+src/sync.tsx        backup between phones
 src/theme.ts        light and dark colour tokens; src/scheme.tsx picks one from Profile → Appearance or the phone setting
-src/data/           lesson content
+src/data/           lesson content, the server's API, hum results
 src/store.tsx       app state (name, DAW, goals, streak, XP, finished lessons, ideas, projects), saved on the device.
                     A new install starts empty; save version 1 (test builds) drops the old sample content on upgrade
 src/config.ts       plugin link and DAWbot API settings (see .env.example)
@@ -59,17 +72,14 @@ src/theme.ts        colors, fonts, type scale (shared with the plugin's look)
 assets/images/      robot renders, logo, DAW icons
 ```
 
-## Not built yet (next steps)
+## Not built yet
 
-The app has no sample data: everything shown comes from what the person does. These parts are switched off or
-marked "coming soon" until they exist. Search the code for `TODO(` to find each one.
+- **Plugin linking:** pairing the phone with the plugin and sending projects straight into it. For now, export MIDI and audio.
+- **Lessons after Unit 1.** Add them in `src/data/lessons.ts`; `npm run test:data` checks them.
+- **Payments.** The server limits how much each person can make per day, but nothing charges for it.
 
-- **Accounts:** Sign in with Apple / Google / email. Today the name and progress stay on the phone.
-- **Plugin sync:** pairing phone and plugin and sending projects to it need endpoints on the DAWbot API (`server/`).
-- **Audio:** recording, playback of lesson loops and sketches (`expo-audio`), and hum-to-MIDI on the server.
-- **More lessons:** only "Chords in E minor" has content; the rest of Unit 1 shows "Coming soon" (`src/data/lessons.ts`).
-- **Chat in production:** deploy `server/proxy.mjs` (or the real API) with HTTPS, set `EXPO_PUBLIC_DAWBOT_API_URL`
-  in the EAS build profile, and replace the shared dev token with per-user tokens once accounts ship.
+## How saving works
+
 - **Persistence:** the store is saved on the device under `dawbot.store` (`expo-sqlite`'s `localStorage` on iOS and
   Android, the browser's on web). Saved data that can't be read or is partly invalid is copied to a
   `dawbot.store.kept.<length>-<hash>` key, named after its content, and read back before anything replaces it.
@@ -77,7 +87,7 @@ marked "coming soon" until they exist. Search the code for `TODO(` to find each 
   never overwritten or deleted. A save from a newer app version is never written over, and storage problems show a
   notice above every screen. Settings → Kept copies lists them (older time-named ones included) and shows one copy's size and first
   20,000 characters when you select it. That screen is read-only: copies can't be restored, edited, deleted,
-  copied or exported from the app, and nothing syncs to the API.
+  copied or exported from the app, and kept copies aren't backed up.
 - **Several web tabs:** only one tab saves at a time. Each tab asks the browser's Web Locks API for the
   `dawbot.store` lock once. The tab that gets it reads the save again and does any recovery and every write while
   holding it. Every other tab shows that DAWbot is open in another tab and refuses changes. While a tab is waiting
@@ -87,7 +97,6 @@ marked "coming soon" until they exist. Search the code for `TODO(` to find each 
   read-only. Closing or reloading the owning tab frees the lock for the next tab that opens or reloads.
   This only coordinates tabs running this code: an older build, browser devtools or any other script writing
   `localStorage` directly is not covered. iOS and Android run one app instance and write directly.
-- Leaderboard names are placeholders.
 
 ## Ship it
 

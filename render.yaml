@@ -1,0 +1,22 @@
+# One-click hosting on Render: New > Blueprint, pick this repo, paste the keys it asks for.
+# Any host that runs a Dockerfile and keeps a disk works too. See server/README.md.
+services:
+  - type: web
+    name: dawbot-server
+    runtime: docker
+    rootDir: server
+    plan: 0.5c-512mb
+    healthCheckPath: /v1/status
+    disk:
+      name: dawbot-data
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - { key: PORT, value: "8787" }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: ELEVENLABS_API_KEY, sync: false }
+      - { key: OPENAI_API_KEY, sync: false }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: DAWBOT_MAIL_FROM, sync: false }
+      # YouTube import is off for the hosted server. Read "YouTube" in server/README.md before turning it on.
+      - { key: DAWBOT_YOUTUBE, value: "0" }

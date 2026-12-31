@@ -1,0 +1,4 @@
+*.test.mjs
+smoke-test.mjs
+dawbot-data
+.env*

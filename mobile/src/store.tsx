@@ -111,7 +111,7 @@ const ownership = web ? (tab.__dawbotTabOwnership ??= requestTabOwnership(tab.na
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [appearance, setAppearanceState] = useState<Appearance>(readAppearance);
-  // Read synchronously so the first screen never flashes the sample data over saved data.
+  // Read synchronously so the first screen never flashes an empty app over saved data.
   const [loaded] = useState(() => {
     const read = readState(device, initialState, new Date());
     let status = read.status;
