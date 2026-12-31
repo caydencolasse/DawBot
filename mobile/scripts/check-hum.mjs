@@ -1,6 +1,9 @@
+// Checks for humming to MIDI. Run with `npm run test:hum`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE, humToNotes } from './hum.mjs';
+import { RATE, humToNotes } from '../src/music/hum.ts';
+import { toWav } from '../src/music/synth.ts';
+import { readWav, resample } from '../src/music/wav.ts';
 
 // A voice-like tone: harmonics, vibrato, soft attack and a little breath noise.
 function sing(list, { vibrato = 0.25, noise = 0.003 } = {}) {
@@ -36,4 +39,28 @@ test('the same note sung twice is two notes, and silence or hiss is none', async
   assert.deepEqual(await humToNotes(new Float32Array(RATE)), []);
   assert.deepEqual(await humToNotes(sing([[null, 1]], { noise: 0.05 })), []);
   assert.deepEqual(await humToNotes(new Float32Array(0)), []);
+});
+
+test('reads the WAV files the phone and the synth write, and finds the same notes after resampling', async () => {
+  const line = sing([[null, 0.2], [57, 0.5], [64, 0.5], [null, 0.2]]);
+  const at48 = resample(line, RATE, 48000);
+  const wav = new DataView(new ArrayBuffer(44 + 8 + at48.length * 2));
+  const ascii = (at, s) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  ascii(0, 'RIFF'); ascii(8, 'WAVEfmt ');
+  wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, 48000, true); wav.setUint16(34, 16, true);
+  ascii(36, 'JUNK'); // an extra block before the audio, as some phones write
+  ascii(44, 'data'); wav.setUint32(48, 0, true); // size never filled in: the recording was cut off
+  at48.forEach((v, i) => { if (52 + i * 2 < wav.byteLength) wav.setInt16(52 + i * 2, v * 32767, true); });
+  const read = readWav(new Uint8Array(wav.buffer));
+  assert.equal(read.rate, 48000);
+  assert.deepEqual((await humToNotes(resample(read.samples, read.rate, RATE))).map((n) => n.pitch), [57, 64]);
+  const back = readWav(toWav(new Float32Array(100).fill(0.5)));
+  assert.ok(Math.abs(back.samples[50] - 0.5) < 0.001);
+  assert.throws(() => readWav(new Uint8Array(100)));
+});
+test('a full minute is quick enough for a phone', async () => {
+  const long = sing(Array.from({ length: 100 }, (_, i) => [48 + (i % 12), 0.6]));
+  const t = performance.now();
+  await humToNotes(long);
+  assert.ok(performance.now() - t < 3000, `took ${performance.now() - t} ms`);
 });

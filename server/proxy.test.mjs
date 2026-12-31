@@ -25,6 +25,6 @@ test('coach endpoint authenticates, rejects malformed JSON and returns safe erro
 test('server coaching schema stays compatible with native steps and MIDI', () => {
   const header = readFileSync(new URL('../Source/Helper/CoachPrompt.h', import.meta.url), 'utf8');
   const native = JSON.parse(header.split('R"JSON(')[1].split(')JSON"')[0]);
-  const server = JSON.parse(readFileSync(new URL('./coach-schema.json', import.meta.url), 'utf8'));
+  const server = JSON.parse(readFileSync(new URL('../supabase/functions/dawbot/coach-schema.json', import.meta.url), 'utf8'));
   assert.deepEqual(server, native);
 });

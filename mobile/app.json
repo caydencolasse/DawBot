@@ -8,6 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false },
       "bundleIdentifier": "ai.dawbot.app"
     },
     "android": {

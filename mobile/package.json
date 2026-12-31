@@ -42,7 +42,8 @@
     "test:persist": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/check-persist.mjs",
     "test:music": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/check-music.mjs",
     "test:sync": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/check-sync.mjs",
-    "test": "npm run test:data && node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/check-persist.mjs scripts/check-music.mjs scripts/check-sync.mjs",
+    "test:hum": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/check-hum.mjs",
+    "test": "npm run test:data && node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/check-persist.mjs scripts/check-music.mjs scripts/check-hum.mjs scripts/check-sync.mjs",
     "export:web": "expo export --platform web",
     "lint": "expo lint"
   },

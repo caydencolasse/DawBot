@@ -38,7 +38,9 @@ Source/Plugin/              PluginProcessor, PluginEditor, HelperConnection, Mid
 Source/Helper/              Main (app + settings window), HelperServer (IPC),
                             AIClient + CoachPrompt (system prompt + JSON schema),
                             ScreenCapture_{mac.mm,win.cpp,stub.cpp}, Overlay, PluginScanner, Config
-server/proxy.mjs            dev API proxy: holds your API keys, checks user tokens, meters usage
+server/proxy.mjs            dev API proxy for the plugin's chat: holds your API keys, checks user tokens, meters usage
+supabase/                   the phone app's backend: a Supabase function, database and file storage. See supabase/README.md
+desktop/                    DAWbot Sync: keeps a folder per phone project on your computer. See desktop/README.md
 mobile/                     DAWbot mobile app (Expo / React Native): lessons, idea capture, projects that sync
                             to the plugin. See mobile/README.md
 website/                    DAWbot.ai waitlist landing page (static + Vercel function that saves signups
@@ -95,9 +97,9 @@ Validate the AU for Logic: `auval -v aufx Dbt1 Dwbt`
 - OpenAI keys are neither loaded nor saved by the Helper. Existing OpenAI keys in an old `config.json` are ignored; clicking Save with OpenAI selected clears that legacy field. Claude development keys and DAWbot tokens still use plaintext local configuration.
 - Workspace data is saved per plugin instance in the DAW session. It is not a cross-session account or cloud library. See the native UI section below for limits.
 
-## DAWbot server
+## Plugin chat server
 
-One Node 22.13+ program in `server/` (no npm dependencies) serves both the phone app and the plugin. Setup, settings, hosting and costs are in [server/README.md](server/README.md). The rest of this section covers the plugin's chat route.
+`server/proxy.mjs` (Node 22.13+, no npm dependencies) answers the plugin's chat. The phone app doesn't use it: its backend is in [supabase/](supabase/README.md), which also holds the shared coach.
 
 Configure `OPENAI_API_KEY` in the **server environment or secret manager**, using a key from the project that owns vector store `vs_6afb8de47e788191b4de19291ee3d6ea`. Configure `DAWBOT_DEV_TOKENS` with your own nonempty random token (comma-separated for multiple users). Do not commit either secret or put an OpenAI key in the Helper, the phone app, browser code, or a public environment variable.
 
@@ -112,7 +114,7 @@ Each question carries the Settings DAW/version string, conversation history, ses
 
 Manual/version matching and answer sufficiency are model judgments, not metadata filters: existing store metadata is unknown. Inspect the cited filename, especially when versions differ. This minimal route does not combine manual and web passages in one answer: a fallback answer is explicitly web-sourced. The local attachment picker remains local-only.
 
-The plugin's routes still use shared development tokens with no credit ledger, so don't give those tokens to customers. The phone app's routes have their own accounts and daily limits. The old `/v1/chat/completions` proxy path is replaced by `/v1/coach`. Claude's `/v1/messages` path remains available.
+The plugin's routes still use shared development tokens with no credit ledger, so don't give those tokens to customers. The old `/v1/chat/completions` proxy path is replaced by `/v1/coach`. Claude's `/v1/messages` path remains available.
 
 ### Integration checks
 

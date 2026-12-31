@@ -1,0 +1,5 @@
+project_id = "yxjuryrzqwvfzqiogkum"
+
+[functions.dawbot]
+# The function checks its own DAWbot tokens.
+verify_jwt = false

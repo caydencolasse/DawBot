@@ -42,7 +42,7 @@ export async function playable(name: string): Promise<string | null> {
 
 // Moves a finished recording into the app's own files and returns its name.
 export async function keepRecording(uri: string, id: string): Promise<string> {
-  const name = `${id}.m4a`;
+  const name = `${id}.wav`;
   const to = file(name);
   if (to.exists) to.delete();
   await new File(uri).move(to);

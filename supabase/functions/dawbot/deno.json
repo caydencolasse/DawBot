@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "mpg123-decoder": "npm:mpg123-decoder@1.0.3",
+    "postgres": "npm:postgres@3.4.7"
+  }
+}

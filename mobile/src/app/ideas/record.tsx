@@ -1,9 +1,10 @@
-import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
+import { requestRecordingPermissionsAsync } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Headphones, Mic, Square } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { playSong, recordingMode, stop as stopSound } from '../../audio/player';
+import { useRecorder } from '../../audio/recorder';
 import { Bars, NumberChip, Problem } from '../../components/sound';
 import { Button, Card, NavHeader, Row, Screen, T, Toggle } from '../../components/ui';
 import { humData } from '../../data/hum';
@@ -21,7 +22,7 @@ export default function Record() {
   useScheme();
   const { projectId, section } = useLocalSearchParams<{ projectId?: string; section?: string }>();
   const { addIdea, projects } = useStore();
-  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true, numberOfChannels: 1 });
+  const recorder = useRecorder();
   const [state, setState] = useState<'ready' | 'starting' | 'recording' | 'working'>('ready');
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
@@ -54,12 +55,13 @@ export default function Record() {
       }
       stopSound();
       await recordingMode(true);
-      await recorder.prepareToRecordAsync();
       if (!open.current) return;
       setLevels([]);
       setSeconds(0);
       if (withClick) await playSong('click', click(bpm));
-      recorder.record();
+      await recorder.start();
+      // Closed while the microphone was starting: don't leave it on.
+      if (!open.current) return void (await recorder.stop());
       setState('recording');
     } catch {
       setProblem("The microphone couldn't start. Close other apps that use it and try again.");
@@ -72,11 +74,10 @@ export default function Record() {
     stopSound('click');
     const id = newId();
     try {
-      await recorder.stop();
+      const uri = await recorder.stop();
       await recordingMode(false).catch(() => {});
-      if (!recorder.uri) throw new Error('nothing recorded');
-      const file = await keepRecording(recorder.uri, id);
-      // Works offline too: the recording is saved, and the notes can be found later.
+      const file = await keepRecording(uri, id);
+      // The notes are found on this phone, so this works offline too.
       const { data, problem: why } = await humData(file, length, withClick ? bpm : null);
       const saved = addIdea({ id, title: data.notes.length ? 'Hummed melody' : 'Recording', data, projectId: projectId ?? null, section });
       if (!saved) {
@@ -95,10 +96,9 @@ export default function Record() {
   useEffect(() => {
     if (state !== 'recording') return;
     const t = setInterval(() => {
-      const s = recorder.getStatus();
-      const at = s.durationMillis / 1000;
+      const { seconds: at, level } = recorder.status();
       setSeconds(at);
-      setLevels((l) => [...l, Math.max(0.03, Math.min(1, ((s.metering ?? -60) + 50) / 45))].slice(-BARS));
+      setLevels((l) => [...l, Math.max(0.03, Math.min(1, (level + 50) / 45))].slice(-BARS));
       if (at >= MAX_SECONDS) {
         clearInterval(t);
         void finish(at);

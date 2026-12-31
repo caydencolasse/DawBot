@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Download, Search } from 'lucide-react-native';
+import { Check, Download, Laptop, Search } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 import { playUrl, useStopOnLeave } from '../audio/player';
@@ -32,18 +32,18 @@ export default function Samples() {
   useStopOnLeave();
   const { projectId, section } = useLocalSearchParams<{ projectId?: string; section?: string }>();
   const { addIdea } = useStore();
-  const { has } = useConnection();
+  const { state } = useConnection();
   const [source, setSource] = useState<(typeof SOURCES)[number]['value']>('library');
   const [problem, setProblem] = useState<string | null>(null);
 
   // Saves what the server made, and returns the new idea's id.
   const keep = async (kind: Extract<ClipSource, 'library' | 'youtube'>, input: object) => {
-    const { info, audio } = await make(kind, input);
-    if (!audio) throw new Error('Nothing came back. Try again.');
+    const { info, audio, type } = await make(kind, input);
+    if (!audio || !type) throw new Error('Nothing came back. Try again.');
     const id = newId();
-    const file = `${id}.${kind === 'library' ? 'mp3' : 'wav'}`;
+    const file = `${id}.${type}`;
     await saveFile(file, audio);
-    if (!addIdea({ id, title: info.title.slice(0, 60), data: { type: 'clip', source: kind, file, seconds: info.seconds, credit: info.credit }, projectId: projectId ?? null, section })) {
+    if (!addIdea({ id, title: info.title.slice(0, 60), data: { type: 'clip', source: kind, file, seconds: info.seconds ?? 0, credit: info.credit }, projectId: projectId ?? null, section })) {
       await deleteFile(file);
       throw new Error("DAWbot can't save right now, so this wasn't kept.");
     }
@@ -53,7 +53,7 @@ export default function Samples() {
   return (
     <Screen scroll>
       <NavHeader title="Find a sample" close />
-      {has('youtube') ? (
+      {state === 'on' ? (
         <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
           <Segments
             options={SOURCES}
@@ -192,6 +192,14 @@ function YouTube({ keep, onProblem }: { keep: (input: object) => Promise<string>
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState(false);
   const from = seconds(start);
+  const { has } = useConnection();
+  if (!has('youtube'))
+    return (
+      <View style={{ gap: 12 }}>
+        <EmptyState icon={Laptop} title="Link your computer first" body="Your own computer fetches the audio with DAWbot Sync. Then it lands here and in your project folder." />
+        <Button label="Link a computer" onPress={() => router.push('/computer' as never)} style={{ marginHorizontal: 20 }} />
+      </View>
+    );
 
   const go = async () => {
     if (from === null) return onProblem('Write the start as minutes and seconds, like 1:20.');

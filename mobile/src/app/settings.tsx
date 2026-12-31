@@ -35,7 +35,7 @@ function NavRow({ icon: Icon, title, value, last, onPress }: { icon: LucideIcon;
 export default function Settings() {
   useScheme();
   const { name, setName, daw, setDaw, dailyMinutes, setDailyMinutes, startOver } = useStore();
-  const { email, signOut } = useSync();
+  const { on, email, startOver: leaveAccount } = useSync();
   const [draft, setDraft] = useState(name);
   const [confirming, setConfirming] = useState(false);
   const saveName = () => {
@@ -87,7 +87,7 @@ export default function Settings() {
         </Group>
 
         <Group title="Studio">
-          <NavRow icon={Laptop} title="DAWbot plugin" value="Not linked" onPress={() => Linking.openURL(PLUGIN_URL)} last />
+          <NavRow icon={Laptop} title="Your computer" value={on ? undefined : 'Not linked'} onPress={() => router.push('/computer' as never)} last />
         </Group>
 
         <Group title="App">
@@ -103,7 +103,7 @@ export default function Settings() {
                 label="Erase everything"
                 variant="danger"
                 onPress={async () => {
-                  if (email) await signOut();
+                  await leaveAccount();
                   startOver();
                   router.replace('/onboarding' as never);
                 }}

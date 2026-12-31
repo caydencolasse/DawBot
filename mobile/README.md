@@ -15,9 +15,9 @@ npx expo start          # press i (iOS simulator), a (Android) or scan the QR co
 npm run web             # or try it in a browser
 ```
 
-AI, humming to MIDI, samples, chat and backup need the DAWbot server. Start it ([../server/README.md](../server/README.md)),
-copy `.env.example` to `.env`, put the server's address in it and restart Expo. Without a server the app says what isn't
-connected; lessons, chords, beats, notes, projects and exports work on the phone alone.
+The app talks to DAWbot's own backend on Supabase out of the box ([../supabase/README.md](../supabase/README.md)); to use
+another one, copy `.env.example` to `.env`. Lessons, humming to MIDI, chords, beats, notes, projects and exports work without
+internet. AI, samples, chat and backup need the backend, and say so when it can't be reached or a key is missing.
 
 Checks:
 
@@ -27,6 +27,7 @@ npm run lint            # expo lint
 npm run test            # all of the tests below
 npm run test:data       # every lesson exercise has a playable, correct answer
 npm run test:music      # notes, MIDI files, the built-in instruments and zip files
+npm run test:hum        # finding the notes in a hummed recording
 npm run test:sync       # merging changes from two phones
 npm run test:persist    # saving and restoring, with synthetic broken, newer-version and failing storage
 ```
@@ -45,13 +46,14 @@ npm run test:persist    # saving and restoring, with synthetic broken, newer-ver
 | Lesson complete | `/lesson/complete` | XP, answers right first time and time spent |
 | Streak & achievements | `/streak` | computed from real progress |
 | All ideas · one idea | `/ideas`, `/ideas/[id]` | play, rename, place in a project, share as MIDI or audio |
-| Hum | `/ideas/record`, `/ideas/hum` | records up to 60 s, then shows the notes the server found |
+| Hum | `/ideas/record`, `/ideas/hum` | records up to 60 s, then shows the notes the phone found |
 | Chord sketch · beat sketch · text note | `/ideas/chords`, `/beat`, `/note` | played by the instruments in `src/audio` |
 | Create with AI | `/create` | audio loops, sounds and MIDI |
-| Find a sample | `/samples` | free library (Openverse), or a YouTube link when the server allows it |
+| Find a sample | `/samples` | a free library, or a YouTube link once a computer is linked |
 | All projects (from Home) · project detail · new project | `/projects`, `/projects/[id]`, `/projects/new` | song map, and one zip with a folder per section |
-| DAWbot chat (tab) | `/ask` | calls `POST /v1/coach` (`src/data/coach.ts`); asks the server's coach |
+| DAWbot chat (tab) | `/ask` | calls `POST /v1/coach` (`src/data/coach.ts`); asks the backend's coach |
 | Account | `/account` | email-code sign-in, backup, sign out, delete account |
+| Your computer | `/computer` | links a computer that runs DAWbot Sync (`../desktop`), so projects appear there as folders |
 | Profile (tab) · settings | `/profile`, `/settings` | Profile → Appearance switches Automatic, Light or Dark |
 
 ## Project layout
@@ -63,7 +65,7 @@ src/audio/          the built-in instruments and playback
 src/music/          theory, songs, MIDI and zip files (no React; tested in Node)
 src/sync.tsx        backup between phones
 src/theme.ts        light and dark colour tokens; src/scheme.tsx picks one from Profile → Appearance or the phone setting
-src/data/           lesson content, the server's API, hum results
+src/data/           lesson content, the backend's API
 src/store.tsx       app state (name, DAW, goals, streak, XP, finished lessons, ideas, projects), saved on the device.
                     A new install starts empty; save version 1 (test builds) drops the old sample content on upgrade
 src/config.ts       plugin link and DAWbot API settings (see .env.example)
@@ -74,7 +76,7 @@ assets/images/      robot renders, logo, DAW icons
 
 ## Not built yet
 
-- **Plugin linking:** pairing the phone with the plugin and sending projects straight into it. For now, export MIDI and audio.
+- **Reading project folders in the plugin.** DAWbot Sync already writes them, with a `project.json` for the plugin.
 - **Lessons after Unit 1.** Add them in `src/data/lessons.ts`; `npm run test:data` checks them.
 - **Payments.** The server limits how much each person can make per day, but nothing charges for it.
 
@@ -100,5 +102,15 @@ assets/images/      robot renders, logo, DAW icons
 
 ## Ship it
 
-Use EAS (`npx eas-cli@latest build`, `submit`) to build and send to the App Store and Google Play.
+**On your phone today:** install Expo Go, run `npx expo start` on a computer on the same Wi-Fi, and scan the code.
+
+**TestFlight:** needs a paid Apple Developer account and a free Expo account. From this folder:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init                                         # once: creates the Expo project
+npx eas-cli@latest build --platform ios --profile production --auto-submit
+```
+
+It asks for the Apple sign-in and makes the certificates itself. `npx testflight` does the same in one step.
 Bundle IDs are `ai.dawbot.app` on both platforms (`app.json`).

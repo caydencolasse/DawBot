@@ -9,7 +9,6 @@ import { colors, fonts } from '../../theme';
 
 const STEPS = ['Get the DAWbot plugin (VST3 / AU) for macOS or Windows', 'Put DAWbot on any track in your DAW', 'Ask it anything while you produce'];
 
-// TODO(sync): pair phone and plugin with a code from the DAWbot API once linking ships.
 export default function GetPlugin() {
   useScheme();
   const { finishOnboarding } = useStore();
@@ -37,7 +36,7 @@ export default function GetPlugin() {
           Open dawbot.ai
         </Text>
       </Banner>
-      <T v="muted" style={{ paddingHorizontal: 24, paddingTop: 12 }}>Linking your phone to the plugin is coming soon. You can do this later from Home.</T>
+      <T v="muted" style={{ paddingHorizontal: 24, paddingTop: 12 }}>You can link your phone to your computer any time in Settings, so your projects and samples show up there too.</T>
     </Screen>
   );
 }

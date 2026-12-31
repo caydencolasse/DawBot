@@ -1,4 +1,4 @@
-// Backs up everything to the person's account and keeps their phones the same. Off until they sign in.
+// Backs up everything and keeps the person's phones and computers the same. Off until they sign in or link a computer.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { API_URL } from './config';
@@ -9,28 +9,36 @@ import { deleteFile, hasFile, readFile, saveFile } from './files';
 import { initialState, useStore } from './store';
 
 type Sync = {
+  on: boolean;
   email: string | null;
   status: 'idle' | 'syncing' | 'problem';
   problem: string | null;
   lastSync: number | null;
   syncNow: () => Promise<void>;
   verify: (email: string, code: string) => Promise<void>;
+  // After a computer was linked or unlinked.
+  computersChanged: (linked: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  // Before everything on this phone is erased: leaves the account, so the erasing isn't undone by the next sync.
+  startOver: () => Promise<void>;
 };
 const SyncContext = createContext<Sync | null>(null);
 
 // Remembered so the app knows it is signed in before it reaches the server.
 const KEY = 'dawbot.account';
-type Kept = { email: string; lastSync: number | null };
+// No email: only a linked computer.
+type Kept = { email: string | null; lastSync: number | null };
 function readKept(): Kept | null {
   try {
     const v = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null') as Kept | null;
-    return v && typeof v.email === 'string' ? { email: v.email, lastSync: typeof v.lastSync === 'number' ? v.lastSync : null } : null;
+    return v && (typeof v.email === 'string' || v.email === null) ? { email: v.email, lastSync: typeof v.lastSync === 'number' ? v.lastSync : null } : null;
   } catch {
     return null;
   }
 }
+// Which account it is, to notice when it changes during a sync.
+const nameOf = (k: Kept | null) => (k ? (k.email ?? 'linked') : null);
 function writeKept(k: Kept | null) {
   try {
     if (k) globalThis.localStorage?.setItem(KEY, JSON.stringify(k));
@@ -66,9 +74,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const once = useCallback(async () => {
-    const mine = who.current?.email;
+    const mine = nameOf(who.current);
     const check = () => {
-      if (!mine || who.current?.email !== mine) throw new Error('signed out');
+      if (!mine || nameOf(who.current) !== mine) throw new Error('signed out');
     };
     check();
     for (let attempt = 0; ; attempt++) {
@@ -123,16 +131,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     setStatus('syncing');
     setProblem(null);
     running.current = (async () => {
-      const mine = who.current?.email;
+      const mine = nameOf(who.current);
       try {
         do {
           again.current = false;
           await once();
         } while (again.current);
-        if (who.current && who.current.email === mine) setKept({ ...who.current, lastSync: Date.now() });
+        if (who.current && nameOf(who.current) === mine) setKept({ ...who.current, lastSync: Date.now() });
         setStatus('idle');
       } catch (e) {
-        if (who.current?.email !== mine) return setStatus('idle');
+        if (nameOf(who.current) !== mine) return setStatus('idle');
         setProblem(api.errorText(e));
         setStatus('problem');
       } finally {
@@ -149,10 +157,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         if (!(await api.hasToken())) return who.current && setKept(null);
-        const { email } = await api.getAccount();
+        const { email, computers } = await api.getAccount();
         if (!open) return;
-        if (!email) return who.current && setKept(null);
-        if (who.current?.email !== email) setKept({ email, lastSync: null });
+        if (!email && !computers.length) return who.current && setKept(null);
+        if (!who.current || who.current.email !== email) setKept({ email, lastSync: null });
       } catch {
         // Offline: go by what this phone remembers.
       }
@@ -164,24 +172,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [writable, setKept, syncNow]);
 
   // A little after any change, and when the app comes back to the front.
-  const signedIn = kept !== null;
+  const on = kept !== null;
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    if (!signedIn) return;
+    if (!on) return;
     const t = setTimeout(() => void syncNow(), 4000);
     return () => clearTimeout(t);
-  }, [ideas, projects, xp, name, daw, level, topics, dailyMinutes, completed, signedIn, syncNow]);
+  }, [ideas, projects, xp, name, daw, level, topics, dailyMinutes, completed, on, syncNow]);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!on) return;
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void syncNow();
     });
     return () => sub.remove();
-  }, [signedIn, syncNow]);
+  }, [on, syncNow]);
 
   const leave = useCallback(
     async (how: () => Promise<void>) => {
@@ -203,6 +211,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Sync>(
     () => ({
+      on,
       email: kept?.email ?? null,
       status,
       problem,
@@ -212,10 +221,20 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         setKept({ email: await api.verifyCode(email, code), lastSync: null });
         await syncNow();
       },
+      computersChanged: async (linked) => {
+        // Unlinking the last computer without an email ends the backup, so its copy goes too.
+        if (!linked && who.current && !who.current.email) return leave(api.deleteAccount);
+        if (linked && !who.current) setKept({ email: null, lastSync: null });
+        await syncNow();
+      },
       signOut: () => leave(api.signOut),
       deleteAccount: () => leave(api.deleteAccount),
+      startOver: async () => {
+        // Without an email nobody could get back to that copy, so it is deleted. Offline: this phone forgets it.
+        if (who.current) await leave(() => (kept?.email ? api.signOut() : api.deleteAccount().catch(api.signOut)));
+      },
     }),
-    [kept, status, problem, syncNow, setKept, leave],
+    [kept, on, status, problem, syncNow, setKept, leave],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
