@@ -15,7 +15,7 @@ export default function ComputerScreen() {
   return (
     <Screen scroll>
       <NavHeader title="Your computer" />
-      <Title title="Link your computer" sub="Your projects, samples and MIDI show up in your Music folder, ready for your DAW." />
+      <Title title="Link your computer" sub="Your projects, samples and MIDI show up in your Music folder, ready for your DAW." style={{ paddingHorizontal: 20, paddingBottom: 16 }} />
       {state === 'on' ? <Computers /> : <NeedsServer feature="library" what="Linking" />}
     </Screen>
   );

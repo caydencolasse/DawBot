@@ -89,7 +89,9 @@ export async function mirror({ client, root, memory, save = async () => {}, log 
       items.push({ id: idea.id, kind: idea.kind, title: idea.title, section: idea.section ?? null, files, ...(idea.data?.type === 'note' && { text: idea.data.text }), ...(idea.data?.credit && { credit: idea.data.credit }), ...(idea.data?.bpm && { bpm: idea.data.bpm }) });
     }
     // What the plugin reads. Paths are relative to this file.
-    const { id, name, daw, bpm, key, sections } = project;
+    const { id, name, daw, bpm, key } = project;
+    // As in the app, a section with an idea in it counts as sketched.
+    const sections = project.sections.map((s) => ({ ...s, sketched: s.sketched || items.some((i) => i.section === s.name) }));
     const index = `${JSON.stringify({ format: 1, id, name, daw, bpm, key, sections, ideas: items }, null, 2)}\n`;
     const at = join(root, folder, 'project.json');
     if (String(await read(at)) !== index) await put(at, index);

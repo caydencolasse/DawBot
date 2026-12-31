@@ -18,6 +18,8 @@ const SOURCES = [
 ] as const;
 const WORDS = ['Drum break', 'Vinyl crackle', 'Rhodes', 'Rain', 'Vocal', 'Strings'];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+// Many library titles are file names. The credit line keeps the original.
+const plainName = (title: string) => title.replace(/\.(wav|mp3|aiff?|flac|ogg|m4a)$/i, '').trim() || title;
 // "1:23", "83" or "1:02:03" to seconds.
 function seconds(text: string): number | null {
   const parts = text.trim() === '' ? ['0'] : text.trim().split(':');
@@ -43,7 +45,7 @@ export default function Samples() {
     const id = newId();
     const file = `${id}.${type}`;
     await saveFile(file, audio);
-    if (!addIdea({ id, title: info.title.slice(0, 60), data: { type: 'clip', source: kind, file, seconds: info.seconds ?? 0, credit: info.credit }, projectId: projectId ?? null, section })) {
+    if (!addIdea({ id, title: plainName(info.title).slice(0, 60), data: { type: 'clip', source: kind, file, seconds: info.seconds ?? 0, credit: info.credit }, projectId: projectId ?? null, section })) {
       await deleteFile(file);
       throw new Error("DAWbot can't save right now, so this wasn't kept.");
     }
@@ -164,7 +166,7 @@ function Library({ keep, onProblem }: { keep: (id: string) => Promise<string>; o
             <Card key={s.id} style={{ marginHorizontal: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <PlayButton id={s.id} play={() => playUrl(s.id, preview ?? '')} disabled={!preview} label={s.title} size={44} onError={onProblem} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <T v="bodyStrong" numberOfLines={1}>{s.title}</T>
+                <T v="bodyStrong" numberOfLines={1}>{plainName(s.title)}</T>
                 <T v="muted" numberOfLines={1}>{[s.creator, s.seconds ? clock(s.seconds) : '', s.license].filter(Boolean).join(' · ')}</T>
               </View>
               {saved[s.id] ? (

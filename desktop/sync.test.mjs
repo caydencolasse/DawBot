@@ -9,7 +9,7 @@ import { doJob, fetchClip, mirror, safe } from './sync.mjs';
 
 const WAV = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
 const chords = { type: 'chords', root: 9, mode: 'minor', bpm: 90, sound: 'piano', slots: [0, 5, 2, 6] };
-const project = (o) => ({ id: 'p1', name: 'Night / Drive', daw: 'Ableton Live', bpm: 90, key: 'A minor', status: 'synced', sections: [{ name: 'Verse', sketched: true }], ...o });
+const project = (o) => ({ id: 'p1', name: 'Night / Drive', daw: 'Ableton Live', bpm: 90, key: 'A minor', status: 'synced', sections: [{ name: 'Verse', sketched: false }], ...o });
 const base = () => ({
   name: 'Sam', onboarded: true, daw: 'ableton', level: 'new', topics: [], dailyMinutes: 10, streak: 0, bestStreak: 0, lastActiveDay: null, xp: 0, minutesToday: 0, completed: [], changedAt: 1, deleted: {},
   projects: [project()],
@@ -40,6 +40,7 @@ test('writes a folder per project with MIDI, samples and a file for the plugin',
   const p = w.index('Night Drive');
   assert.deepEqual([p.id, p.name, p.bpm, p.key, p.daw], ['p1', 'Night / Drive', 90, 'A minor', 'Ableton Live']);
   assert.deepEqual(p.ideas.map((i) => [i.title, i.section, i.files]), [['Moody', 'Verse', [{ role: 'midi', path: 'MIDI/Moody.mid' }]], ['Rain', null, [{ role: 'audio', path: 'Samples/Rain.wav' }]]]);
+  assert.deepEqual(p.sections, [{ name: 'Verse', sketched: true }]);
   assert.equal(p.ideas[1].credit, 'Rain by Ann');
   assert.equal(w.index('Loose ideas').ideas[0].text, 'Call it Dusk');
   assert.ok(!readdirSync(w.at('Night Drive'), { recursive: true }).some((f) => String(f).endsWith('.part')));

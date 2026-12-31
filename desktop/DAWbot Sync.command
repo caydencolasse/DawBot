@@ -7,4 +7,4 @@ if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); proce
   read -k 1 "?Press any key to close."
   exit 1
 fi
-exec node --disable-warning=ExperimentalWarning sync.mjs
+exec node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sync.mjs
