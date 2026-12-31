@@ -102,7 +102,7 @@ assets/images/      robot renders, logo, DAW icons
 
 ## Ship it
 
-**On your phone today:** install Expo Go, run `npx expo start` on a computer on the same Wi-Fi, and scan the code.
+**On your phone today:** install Expo Go, run `npx expo start` on a computer on the same Wi-Fi, and scan the code. An iPhone also needs the same Expo account in both places: run `npx expo login` on the computer, sign in with the account icon in Expo Go, then restart `npx expo start`.
 
 **TestFlight:** needs a paid Apple Developer account and a free Expo account. From this folder:
 

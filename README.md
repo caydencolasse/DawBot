@@ -108,7 +108,7 @@ Configure `OPENAI_API_KEY` in the **server environment or secret manager**, usin
 node server/proxy.mjs
 ```
 
-The server listens on `127.0.0.1:8787` unless `HOST` says otherwise. In Helper choose **OpenAI**, set **Base URL** to `http://localhost:8787`, and enter the matching **DAWbot token**. Remote servers must use HTTPS. Helper config lives at `~/Library/Application Support/DawBot/config.json` on macOS or `%APPDATA%\DawBot\config.json` on Windows. The OpenAI model is server-owned (`OPENAI_MODEL`, default `gpt-5`); the Helper's model/key fields are disabled for OpenAI.
+The server listens on `127.0.0.1:8787` unless `HOST` says otherwise. In Helper choose **OpenAI**, set **Base URL** to `http://localhost:8787`, and enter the matching **DAWbot token**. Remote servers must use HTTPS. Helper config lives at `~/Library/Application Support/DawBot/config.json` on macOS or `%APPDATA%\DawBot\config.json` on Windows. The OpenAI model is server-owned (`OPENAI_MODEL`, default `gpt-6.2-sol`); the Helper's model/key fields are disabled for OpenAI.
 
 Each question carries the Settings DAW/version string, conversation history, session preferences and optional screenshot. The first Responses call forces `file_search` against the existing store. Instructions prioritize the matching DAW/version manual and require `needs_web` if it cannot answer. A second call forces `web_search` only when the first answer needs it or has no file citations. Each call uses `store: false`. Source labels come from API annotations, not model-invented filenames. Web answers are labelled and have source URLs; an answer without verifiable sources is withheld. Existing steps/MIDI remain supported. No new uploads or vector-store metadata changes are made.
 
