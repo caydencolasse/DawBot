@@ -35,7 +35,7 @@ async function readJson(req, max = 64 * 1024) {
 }
 
 export function createApp({ env, sql, storage, background, fetchImpl = fetch, providers }) {
-  providers ??= createProviders({ env, fetchImpl, coach: (request) => askCoach(request, { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-5', fetchImpl }) });
+  providers ??= createProviders({ env, fetchImpl, coach: (request) => askCoach(request, { apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL || 'gpt-6.2-sol', fetchImpl }) });
   const { features } = providers;
   const limit = (kind) => Number(env[`DAWBOT_LIMIT_${kind.toUpperCase()}`] ?? LIMITS[kind]);
   // A ceiling on what everyone together can spend in a day, whatever happens.

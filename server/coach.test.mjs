@@ -58,6 +58,17 @@ test('provider errors never expose their body or credentials', async () => {
     return true;
   });
 });
+test('manuals that this key cannot open fall back to the web', async () => {
+  const { askCoach } = await import('./coach.mjs');
+  const tools = [];
+  const result = await askCoach(request, { apiKey: 'test', fetchImpl: async (url, options) => {
+    tools.push(JSON.parse(options.body).tools[0].type);
+    if (tools.length === 1) return new Response('{"error":{"message":"private detail","code":null,"type":"invalid_request_error"}}', { status: 404 });
+    return new Response(JSON.stringify(response(reply, [{ type: 'url_citation', title: 'Manual', url: 'https://www.ableton.com/manual/' }], 'web_search_call')));
+  } });
+  assert.deepEqual(tools, ['file_search', 'web_search']);
+  assert.equal(result.source_type, 'web');
+});
 test('malformed structured output is rejected', async () => {
   await assert.rejects(run([response({ answer: 'missing required fields' })]), /invalid coaching/);
 });

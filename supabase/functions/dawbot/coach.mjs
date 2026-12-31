@@ -40,7 +40,7 @@ function parseResponse(response) {
 }
 
 export async function askCoach(request, { apiKey = globalThis.process?.env.OPENAI_API_KEY,
-  model = globalThis.process?.env.OPENAI_MODEL || 'gpt-5', fetchImpl = fetch } = {}) {
+  model = globalThis.process?.env.OPENAI_MODEL || 'gpt-6.2-sol', fetchImpl = fetch } = {}) {
   if (!apiKey) throw failure('Server OPENAI_API_KEY is not configured.', 503);
   if (!request || typeof request !== 'object') throw failure('Invalid request', 400);
   const question = bounded(request.question, 'question', 8000, true);
@@ -75,13 +75,21 @@ export async function askCoach(request, { apiKey = globalThis.process?.env.OPENA
       });
     } catch { throw failure('Could not reach OpenAI. Please retry.'); }
     // Never echo provider error bodies (or request headers) to the client.
-    if (!upstream.ok) throw failure(`OpenAI request failed (HTTP ${upstream.status}). Check server credentials, model and vector-store access.`);
+    if (!upstream.ok) {
+      const code = await upstream.json().then((body) => body?.error?.code || body?.error?.type, () => '') || '';
+      throw Object.assign(failure(`OpenAI request failed (HTTP ${upstream.status}${/^\w{1,60}$/.test(code) ? `, ${code}` : ''}). Check server credentials, model and vector-store access.`), { upstream: upstream.status });
+    }
     let data;
     try { data = await upstream.json(); } catch { throw failure('OpenAI returned invalid JSON.'); }
     return parseResponse(data);
   }
 
-  let { reply, annotations } = await respond(false);
+  // The manuals belong to one OpenAI account. With a key from another account they are not found, and the web answers.
+  let { reply, annotations } = await respond(false).catch((e) => {
+    if (e.upstream !== 404) throw e;
+    console.error('[coach]', e.message, 'Using the web instead of the manuals.');
+    return { reply: { needs_web: true }, annotations: [] };
+  });
   let sources = annotations.filter(a => a.type === 'file_citation' && a.file_id && a.filename)
     .map(a => ({ type: 'file', file_id: a.file_id, title: a.filename.replace(/[\r\n]/g, ' ') }));
   let sourceType = 'manual';
