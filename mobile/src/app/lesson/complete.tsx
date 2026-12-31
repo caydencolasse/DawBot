@@ -1,11 +1,9 @@
-import { router } from 'expo-router';
-import { ChevronRight, Flame, Laptop } from 'lucide-react-native';
-import { useEffect, useRef } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
-import { dawName, images } from '../../assets';
-import { PLUGIN_URL } from '../../config';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ChevronRight, Flame, LayoutGrid, Piano as PianoIcon } from 'lucide-react-native';
+import { Image, Pressable, Text, View } from 'react-native';
+import { images } from '../../assets';
 import { Button, Card, Row, Screen, T } from '../../components/ui';
-import { CURRENT_LESSON } from '../../data/lessons';
+import { lessonById } from '../../data/lessons';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 import { useScheme } from '../../scheme';
@@ -21,14 +19,10 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 
 export default function LessonComplete() {
   useScheme();
-  const { streak, xp, daw, completeLesson } = useStore();
-  const recorded = useRef(false);
-  useEffect(() => {
-    if (!recorded.current) {
-      recorded.current = true;
-      completeLesson(CURRENT_LESSON.id, CURRENT_LESSON.xp, CURRENT_LESSON.minutes);
-    }
-  }, [completeLesson]);
+  // The player already saved the result; this only shows it, so a reload can't count it twice.
+  const { id, xp, minutes, right, of } = useLocalSearchParams<{ id?: string; xp?: string; minutes?: string; right?: string; of?: string }>();
+  const { streak } = useStore();
+  const lesson = lessonById(id);
 
   return (
     <Screen scroll footer={<Button label="Continue" onPress={() => router.dismissTo('/learn' as never)} />}>
@@ -37,12 +31,12 @@ export default function LessonComplete() {
           <Image source={images.robotWave} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityLabel="The DAWbot robot celebrating" />
         </View>
         <T v="title" style={{ fontSize: 28 }}>Lesson complete</T>
-        <T v="sub" style={{ textAlign: 'center' }}>You can now build every chord in E minor</T>
+        <T v="sub" style={{ textAlign: 'center' }}>{lesson?.done ?? 'Nice work'}</T>
       </View>
       <Row gap={10} style={{ paddingHorizontal: 20, paddingTop: 24 }}>
-        <Stat label="XP earned" value={`+${CURRENT_LESSON.xp}`} accent />
-        <Stat label="Total XP" value={xp.toLocaleString('en-US')} />
-        <Stat label="Time" value={`${CURRENT_LESSON.minutes} min`} />
+        <Stat label="XP earned" value={`+${xp ?? 0}`} accent />
+        <Stat label="Right first time" value={`${right ?? 0} of ${of ?? 0}`} />
+        <Stat label="Time" value={`${minutes ?? 1} min`} />
       </Row>
       <Pressable accessibilityRole="button" onPress={() => router.push('/streak' as never)} style={{ marginHorizontal: 20, marginTop: 12, padding: 14, borderRadius: 14, backgroundColor: colors.coralBg, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Flame size={22} color={colors.coral} fill={colors.coral} />
@@ -52,14 +46,11 @@ export default function LessonComplete() {
         <ChevronRight size={18} color={colors.coralText} />
       </Pressable>
       <Card style={{ marginHorizontal: 20, marginTop: 12, padding: 16, gap: 12 }}>
-        <Row style={{ alignItems: 'flex-start' }}>
-          <Laptop size={20} color={colors.coralText} strokeWidth={1.75} />
-          <View style={{ flex: 1 }}>
-            <T v="bodyStrong">Try it on a real track</T>
-            <T v="small" style={{ marginTop: 2 }}>The DAWbot plugin builds this progression with you in {dawName(daw)}</T>
-          </View>
+        <T v="bodyStrong">Try it on your own idea</T>
+        <Row gap={10}>
+          <Button label="Chords" icon={PianoIcon} variant="secondary" compact onPress={() => router.replace('/ideas/chords' as never)} style={{ flex: 1 }} />
+          <Button label="Beat" icon={LayoutGrid} variant="secondary" compact onPress={() => router.replace('/ideas/beat' as never)} style={{ flex: 1 }} />
         </Row>
-        <Button label="Get the plugin" variant="secondary" compact onPress={() => Linking.openURL(PLUGIN_URL)} />
       </Card>
     </Screen>
   );

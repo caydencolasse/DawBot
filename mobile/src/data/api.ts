@@ -109,6 +109,11 @@ async function getToken(): Promise<string> {
     }
   })());
 }
+// Whether this phone has a key yet, without asking for one.
+export async function hasToken(): Promise<boolean> {
+  if (token === undefined) token = await readToken().catch(() => null);
+  return !!token;
+}
 export async function forgetToken() {
   token = null;
   await writeToken(null);

@@ -6,7 +6,7 @@ import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
 import { colors, fonts } from '../../theme';
 
-// Saved on this phone. TODO(auth): add Sign in with Apple / Google / email so progress syncs across devices.
+// Saved on this phone. Signing in to back it up is optional, and lives in Settings.
 export default function AboutYou() {
   useScheme();
   const { name, setName } = useStore();
@@ -21,7 +21,7 @@ export default function AboutYou() {
   return (
     <Screen scroll footer={<Button label="Continue" onPress={next} disabled={!trimmed} />}>
       <StepHeader value={1} />
-      <Title title="What should we call you?" sub="Your name shows on your profile. It stays on this phone." style={{ paddingHorizontal: 20, paddingTop: 8 }} />
+      <Title title="What should we call you?" sub="Your name shows on your profile. It stays on this phone unless you turn on backup." style={{ paddingHorizontal: 20, paddingTop: 8 }} />
       <View style={{ margin: 20, marginTop: 28 }}>
         <TextInput
           accessibilityLabel="Your name"

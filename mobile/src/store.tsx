@@ -222,8 +222,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (i.id !== id) return i;
             const next: Idea = { ...i, ...change, updatedAt: Date.now() };
             if (change.data) next.meta = describe(change.data);
-            // A section belongs to one project, so moving the idea clears it unless a new one is given.
-            if ((change.projectId !== undefined && change.projectId !== i.projectId && !change.section) || next.section === undefined) delete next.section;
+            // A section belongs to one project, so placing the idea clears it unless one is given.
+            if (change.projectId !== undefined && !change.section) delete next.section;
+            else if (next.section === undefined) delete next.section;
             return next;
           }),
         })),
