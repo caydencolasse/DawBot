@@ -1,4 +1,5 @@
-// DAWbot API proxy (development version). Node 18+, no dependencies.
+// DAWbot API server. Node 22.13+, no npm dependencies.
+// The plugin's Helper uses /v1/messages and /v1/coach here; the phone app uses the routes in app.mjs.
 //
 // Why: the Helper app should never ship with your Anthropic/OpenAI keys inside it.
 // In production the Helper points its Base URL at https://api.dawbot.ai and sends the
@@ -10,9 +11,12 @@
 
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { createApp } from './app.mjs';
 import { askCoach } from './coach.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
+// This computer only, unless HOST says otherwise. HOST=0.0.0.0 lets a phone on the same Wi-Fi reach it.
+const HOST = process.env.HOST || '127.0.0.1';
 const MAX_BODY = 8 * 1024 * 1024; // screenshots are ~150-400 KB as JPEG
 const TOKENS = new Set((process.env.DAWBOT_DEV_TOKENS || '').split(',').map(s => s.trim()).filter(Boolean));
 
@@ -32,9 +36,10 @@ function send(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
-export function createProxy({ tokens = TOKENS, coach = askCoach } = {}) {
+export function createProxy({ tokens = TOKENS, coach = askCoach, app = null } = {}) {
 return http.createServer(async (req, res) => {
-  const route = ROUTES[req.url];
+  const route = Object.hasOwn(ROUTES, req.url) ? ROUTES[req.url] : null;
+  if (app && !route) return app.handle(req, res);
   if (req.method !== 'POST' || !route) return send(res, 404, { error: { message: 'Not found' } });
 
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -84,5 +89,10 @@ return http.createServer(async (req, res) => {
 });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  createProxy().listen(PORT, '127.0.0.1', () => console.log(`DAWbot proxy listening on http://localhost:${PORT}`));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const app = await createApp({ coach: askCoach });
+  createProxy({ app }).listen(PORT, HOST, () => {
+    console.log(`DAWbot server listening on http://${HOST}:${PORT}`);
+    for (const [name, on] of Object.entries(app.features)) console.log(`  ${on ? 'on ' : 'off'}  ${name}`);
+  });
+}

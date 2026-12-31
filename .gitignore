@@ -6,3 +6,5 @@ external/JUCE/
 .env
 .env.*
 !.env.example
+
+dawbot-data/
