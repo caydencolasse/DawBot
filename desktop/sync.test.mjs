@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { doJob, fetchClip, mirror, safe } from './sync.mjs';
+import { createSplitter, doJob, fetchClip, mirror, safe, splitFile } from './sync.mjs';
 
 const WAV = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
 const chords = { type: 'chords', root: 9, mode: 'minor', bpm: 90, sound: 'piano', slots: [0, 5, 2, 6] };
@@ -137,4 +137,44 @@ test('hands in the clip, or tells the phone in plain words what went wrong', asy
   sent.length = 0;
   await assert.rejects(doJob(client, { id: 'j1', input: {} }, async () => { throw new Error('/Users/sam/secret path'); }));
   assert.deepEqual(sent[0][2], { error: 'Your computer could not fetch that audio. Try again.' });
+});
+
+test('a sample is split once, beside the syncing, and a deleted part stays deleted', async () => {
+  const w = world();
+  w.state.ideas[1].data.parts = true;
+  let runs = 0;
+  let ready;
+  const finished = new Promise((r) => { ready = r; });
+  const split = createSplitter({ available: () => true, ready, work: async (path) => { runs++; assert.ok(existsSync(path)); return { drums: WAV, bass: WAV, vocals: WAV, other: WAV }; } });
+  const go = () => mirror({ client: w.client, root: w.root, memory: w.memory, split });
+  await go();
+  assert.deepEqual(w.index('Night Drive').ideas[1].files.map((f) => f.role), ['audio']);
+  await finished;
+  await go();
+  assert.deepEqual(w.index('Night Drive').ideas[1].files.map((f) => f.role), ['audio', 'drums', 'bass', 'vocals', 'other']);
+  assert.ok(existsSync(w.at('Night Drive', 'Samples', 'Rain (drums).wav')));
+  rmSync(w.at('Night Drive', 'Samples', 'Rain (bass).wav'));
+  await go();
+  assert.deepEqual(w.index('Night Drive').ideas[1].files.map((f) => f.role), ['audio', 'drums', 'vocals', 'other']);
+  assert.equal(runs, 1);
+});
+
+test('a failed split is said once and not repeated', async () => {
+  const said = [];
+  const split = createSplitter({ available: () => true, log: (t) => said.push(t), work: async () => { throw new Error('no memory'); } });
+  assert.equal(await split('k', '/x/Rain.wav'), null);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(await split('k', '/x/Rain.wav'), null);
+  assert.deepEqual(said, ['Splitting Rain.wav into parts', "Couldn't split Rain.wav. no memory"]);
+});
+
+test('splitting reads what the tool writes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dawbot-test-'));
+  const tool = join(dir, 'demucs');
+  writeFileSync(tool, `#!/usr/bin/env node
+const fs = require('fs'), a = process.argv.slice(2), out = a[a.indexOf('-o') + 1] + '/' + a[a.indexOf('-n') + 1];
+fs.mkdirSync(out, { recursive: true });
+for (const stem of ['drums', 'bass', 'other', 'vocals']) fs.writeFileSync(out + '/' + a[a.indexOf('--filename') + 1].replace('{stem}', stem).replace('{ext}', 'wav'), stem);`, { mode: 0o755 });
+  const made = await splitFile('/x/Rain.wav', { demucs: tool });
+  assert.equal(Buffer.from(made.bass).toString(), 'bass');
 });

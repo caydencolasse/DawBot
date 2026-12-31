@@ -38,7 +38,7 @@ export type HumData = {
   snap: boolean;
 };
 export type MidiData = { type: 'midi'; prompt: string; bpm: number; beats: number; sound: Sound; notes: Note[] };
-export type ClipData = { type: 'clip'; source: ClipSource; file: string; seconds: number; bpm?: number; prompt?: string; credit?: string };
+export type ClipData = { type: 'clip'; source: ClipSource; file: string; seconds: number; bpm?: number; prompt?: string; credit?: string; parts?: boolean };
 export type NoteData = { type: 'note'; text: string };
 export type IdeaData = ChordsData | BeatData | HumData | MidiData | ClipData | NoteData;
 
@@ -167,7 +167,7 @@ export function isIdeaData(v: unknown): v is IdeaData {
     case 'midi':
       return isTempo(v.bpm) && isStr(v.prompt) && within(v.beats, 1, 256) && oneOf(SOUNDS, v.sound) && isNotes(v.notes);
     case 'clip':
-      return oneOf(CLIP_SOURCES, v.source) && isFileName(v.file) && isCount(v.seconds) && optional(v.bpm, isTempo) && optional(v.prompt, isStr) && optional(v.credit, isStr);
+      return oneOf(CLIP_SOURCES, v.source) && isFileName(v.file) && isCount(v.seconds) && optional(v.bpm, isTempo) && optional(v.prompt, isStr) && optional(v.credit, isStr) && optional(v.parts, (x) => typeof x === 'boolean');
     case 'note':
       return isStr(v.text);
     default:

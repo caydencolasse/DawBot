@@ -6,8 +6,8 @@ import { shareAudio, shareMidi } from '../../audio/export';
 import { playFile, playSong, useProgress, useStopOnLeave } from '../../audio/player';
 import { editRoute, ideaLine } from '../../components/ideas';
 import { PianoRoll, PickRow, PlayButton, Problem, Sheet, SoundShape } from '../../components/sound';
-import { Button, Card, EmptyState, IconButton, ListRow, NavHeader, Row, Screen, SectionLabel, T } from '../../components/ui';
-import { errorText } from '../../data/api';
+import { Button, Card, EmptyState, IconButton, ListRow, NavHeader, Row, Screen, SectionLabel, T, Toggle } from '../../components/ui';
+import { errorText, useConnection } from '../../data/api';
 import { ideaSong } from '../../music/song';
 import { useScheme } from '../../scheme';
 import { useStore } from '../../store';
@@ -20,6 +20,7 @@ export default function IdeaDetail() {
   useStopOnLeave();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { ideas, projects, updateIdea, deleteIdea } = useStore();
+  const { has } = useConnection();
   const idea = ideas.find((i) => i.id === id);
   const [title, setTitle] = useState(idea?.title ?? '');
   const [placing, setPlacing] = useState(false);
@@ -115,6 +116,16 @@ export default function IdeaDetail() {
             <Button label={busy ? 'Preparing…' : 'Audio'} icon={AudioLines} variant="secondary" disabled={busy} onPress={() => void send(() => shareAudio(idea))} style={{ flex: 1 }} />
           </Row>
         </>
+      ) : null}
+
+      {data?.type === 'clip' && data.source !== 'sound' && (data.parts || has('youtube')) ? (
+        <Card style={{ marginHorizontal: 20, marginTop: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T v="bodyStrong">Split into parts</T>
+            <T v="small">Your computer adds the drums, bass, vocals and the rest as separate files. This can take a few minutes.</T>
+          </View>
+          <Toggle value={!!data.parts} onChange={(parts) => updateIdea(id, { data: { ...data, parts } })} label="Split into parts" />
+        </Card>
       ) : null}
 
       <SectionLabel title="Project" />

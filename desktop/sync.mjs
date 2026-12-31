@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir, hostname, tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import { restoreState, SAVE_VERSION } from '../mobile/src/data/persist.ts';
@@ -19,6 +19,8 @@ import { ideaSong } from '../mobile/src/music/song.ts';
 const API = process.env.DAWBOT_API_URL ?? 'https://yxjuryrzqwvfzqiogkum.supabase.co/functions/v1/dawbot';
 const EMPTY = { name: '', onboarded: false, daw: 'unsure', level: 'new', topics: [], dailyMinutes: 10, streak: 0, bestStreak: 0, lastActiveDay: null, xp: 0, minutesToday: 0, completed: [], ideas: [], projects: [], changedAt: 0, deleted: {} };
 const LOOSE = { id: 'loose', name: 'Loose ideas', daw: '', bpm: 0, key: '', sections: [] };
+
+const PARTS = ['drums', 'bass', 'vocals', 'other'];
 
 const sha = (data) => createHash('sha256').update(data).digest('hex');
 // A name every operating system accepts, that can't point outside its folder.
@@ -52,7 +54,8 @@ export function createClient({ api = API, token = null, fetchImpl = fetch } = {}
 }
 
 // Writes everything in `state` into `root`. `memory` remembers which file belongs to which idea.
-export async function mirror({ client, root, memory, save = async () => {}, log = () => {} }) {
+// `split` hands over a sample's parts once they are ready, and null until then.
+export async function mirror({ client, root, memory, save = async () => {}, log = () => {}, split = async () => null }) {
   const { state: raw } = await client.json('GET', '/v1/state');
   if (!raw) return;
   if (raw.v > SAVE_VERSION) throw new Error('Your phone has a newer DAWbot. Update DAWbot Sync.');
@@ -85,7 +88,10 @@ export async function mirror({ client, root, memory, save = async () => {}, log 
         await put1('midi', 'MIDI', 'mid', sha(midi), async () => midi);
       }
       const audio = ideaFile(idea);
-      if (audio && backedUp.has(audio)) await put1('audio', idea.data.type === 'hum' ? 'Recordings' : 'Samples', audio.split('.').pop(), audio, () => client.bytes(`/v1/files/${audio}`));
+      if (audio && backedUp.has(audio)) {
+        await put1('audio', idea.data.type === 'hum' ? 'Recordings' : 'Samples', audio.split('.').pop(), audio, () => client.bytes(`/v1/files/${audio}`));
+        if (idea.data.parts) files.push(...await parts(idea, folder, audio, files.at(-1).path));
+      }
       items.push({ id: idea.id, kind: idea.kind, title: idea.title, section: idea.section ?? null, files, ...(idea.data?.type === 'note' && { text: idea.data.text }), ...(idea.data?.credit && { credit: idea.data.credit }), ...(idea.data?.bpm && { bpm: idea.data.bpm }) });
     }
     // What the plugin reads. Paths are relative to this file.
@@ -95,6 +101,17 @@ export async function mirror({ client, root, memory, save = async () => {}, log 
     const index = `${JSON.stringify({ format: 1, id, name, daw, bpm, key, sections, ideas: items }, null, 2)}\n`;
     const at = join(root, folder, 'project.json');
     if (String(await read(at)) !== index) await put(at, index);
+  }
+
+  async function parts(idea, folder, version, source) {
+    const known = PARTS.map((role) => memory.files[`${idea.id}/${role}`]);
+    // Split once. A part the person deleted here stays deleted.
+    if (known.every((k) => k?.folder === folder && k.version === version)) return PARTS.flatMap((role, i) => (existsSync(join(root, folder, known[i].path)) ? [{ role, path: known[i].path }] : []));
+    const made = await split(`${folder}/${version}`, join(root, folder, source));
+    if (!made) return [];
+    const files = [];
+    for (const role of PARTS) files.push({ role, path: await place(`${idea.id}/${role}`, folder, 'Samples', `${safe(idea.title)} (${role})`, 'wav', version, async () => made[role]) });
+    return files;
   }
 
   async function place(id, folder, sub, title, ext, version, make) {
@@ -117,7 +134,7 @@ export async function mirror({ client, root, memory, save = async () => {}, log 
 
 function program(name) {
   const exe = process.platform === 'win32' ? `${name}.exe` : name;
-  const dirs = [...(process.env.PATH ?? '').split(delimiter), '/opt/homebrew/bin', '/usr/local/bin'];
+  const dirs = [...(process.env.PATH ?? '').split(delimiter), '/opt/homebrew/bin', '/usr/local/bin', join(homedir(), '.local', 'bin')];
   return dirs.filter(Boolean).map((d) => join(d, exe)).find((p) => existsSync(p)) ?? null;
 }
 const run = (file, args, timeout) => new Promise((done, failed) => execFile(file, args, { timeout, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (e, out, err) => (e ? failed(Object.assign(e, { said: String(err) })) : done(String(out)))));
@@ -151,6 +168,51 @@ export async function fetchClip({ id, start, seconds }, { ytdlp = program('yt-dl
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+// Splits one sample into PARTS with the tool on this computer.
+export async function splitFile(path, { demucs = program('demucs') } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'dawbot-'));
+  try {
+    await run(demucs, ['-n', 'htdemucs', '-o', dir, '--filename', '{stem}.{ext}', '--', path], 30 * 60_000);
+    return Object.fromEntries(await Promise.all(PARTS.map(async (p) => [p, new Uint8Array(await readFile(join(dir, 'htdemucs', `${p}.wav`)))])));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// Splitting takes minutes, so it happens beside the syncing, one sample at a time.
+export function createSplitter({ log = () => {}, ready = () => {}, work = splitFile, available = () => !!program('demucs') } = {}) {
+  const jobs = new Map(); // key to null while it runs, then the parts
+  const failed = new Set();
+  let queue = Promise.resolve();
+  let told = false;
+  return async (key, path) => {
+    if (jobs.get(key)) {
+      const made = jobs.get(key);
+      jobs.delete(key);
+      return made;
+    }
+    if (jobs.has(key) || failed.has(key)) return null;
+    if (!available()) {
+      if (!told) log('To split samples into parts, install uv from https://docs.astral.sh/uv, run "uv tool install demucs", and open DAWbot Sync again.');
+      told = true;
+      return null;
+    }
+    jobs.set(key, null);
+    queue = queue.then(async () => {
+      log(`Splitting ${basename(path)} into parts`);
+      try {
+        jobs.set(key, await work(path));
+        ready();
+      } catch (e) {
+        jobs.delete(key);
+        failed.add(key); // tried again the next time DAWbot Sync opens
+        log(`Couldn't split ${basename(path)}. ${String(e.said || e.message).trim().split('\n').pop().slice(0, 200)}`);
+      }
+    });
+    return null;
+  };
 }
 
 export async function doJob(client, job, fetcher = fetchClip) {
@@ -202,6 +264,7 @@ async function main() {
 
   let done = null; // the revision already in the folders
   let trouble = '';
+  const split = createSplitter({ log: say, ready: () => { done = null; } });
   let jobs = Promise.resolve();
   for (;;) {
     try {
@@ -212,8 +275,8 @@ async function main() {
         jobs = jobs.then(() => doJob(client, job)).then((t) => say(`Sent "${t}" to your phone`), (e) => say(e.message));
       }
       if (rev !== done) {
-        await mirror({ client, root, memory: kept, save, log: say });
-        done = rev;
+        done = rev; // first, so parts that get ready meanwhile start another round
+        try { await mirror({ client, root, memory: kept, save, log: say, split }); } catch (e) { done = null; throw e; }
       }
       if (trouble) say('Connected again');
       trouble = '';
